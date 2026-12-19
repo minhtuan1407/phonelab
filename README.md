@@ -1,6 +1,6 @@
-# A phone homelab with Immich on a Vsmart Active 3
+# phonelab
 
-A rooted Android phone runs Immich, Pi-hole and SSH. Two 500 GB USB hard drives give Immich **1 TB of storage**. The phone keeps the database and job queue on internal storage.
+A rooted Vsmart Active 3 runs Immich, Pi-hole and SSH on Android. Two 500 GB USB hard drives give Immich **1 TB of storage**. The phone keeps the database and job queue on internal storage.
 
 [Installation](vsmart-active-3/INSTALL.md) · [Hardware and storage](vsmart-active-3/) · [Pi-hole dashboard](#pi-hole-dashboard) · [Pricing](vsmart-active-3/PRICING.md) · [Lessons learned](LEARNING.md)
 
@@ -32,6 +32,13 @@ Away      -- HTTPS --> OCI -- WireGuard ----->+
 **Startup checks.** The [startup controller](vsmart-active-3/services/native/immich343-boot.sh) mounts both drives read-only first. The [storage checker](vsmart-active-3/services/native/immich343-check.py) compares the catalog with both disks before the controller enables writes.
 
 ## Build and operate the server
+
+Clone phonelab on your Linux workstation.
+
+```sh
+git clone https://github.com/minhtuan1407/phonelab.git
+cd phonelab
+```
 
 [How we installed SSH, Pi-hole and Immich](vsmart-active-3/INSTALL.md) follows the ARM64 build from the workstation to the phone. It covers PostgreSQL, Valkey, the two drives, HTTPS and automatic startup.
 
