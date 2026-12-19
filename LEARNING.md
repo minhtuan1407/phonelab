@@ -24,6 +24,49 @@ We have no evidence that the WD Blue or WD Black must go first. If the phone res
 
 **What worked during recovery.** After the battery connector was reseated, the phone started while connected to a computer. We then moved the running phone to an already powered hub with both disks attached. We still cannot count on an unattended cold start after a power outage.
 
+## Power consumption
+
+**We measured power at the phone.** The complete two-drive server has no recorded wall measurement.
+
+```text
+Wall outlet --> Charger --> Powered hub
+                                |-- Vsmart USB input  <-- measured here
+                                |-- USB enclosure and WD Blue
+                                +-- USB enclosure and WD Black
+```
+
+### What the phone drew
+
+These readings come from earlier recovery work, before the current two-drive setup.
+
+| Activity | Samples | Average USB input | Highest sample |
+| --- | ---: | ---: | ---: |
+| Read files from one USB drive | 49 | 0.61 W | 1.21 W |
+| Import media to internal storage | 1,067 | 0.92 W | 3.80 W |
+| Verify files and decode previews | 164 | 1.04 W | 3.38 W |
+
+The MT6370 charger chip reported voltage and current together about every ten seconds. We multiplied volts by amps for each sample, then averaged the results. The samples include pauses and have gaps. They can miss short spikes. The battery can also supply power.
+
+During a separate screen wake, one sample reached **5.66 W** (4.525 V at 1.25 A). A USB stall followed. That timing alone cannot establish the cause.
+
+### What the drives can draw
+
+Western Digital lists these figures for the bare drives. The USB enclosures, hub, phone and charger losses are extra.
+
+| Drive | Average idle | Average read/write | Peak current at 5 V |
+| --- | ---: | ---: | ---: |
+| [WD Blue WD5000LPVX](https://documents.westerndigital.com/content/dam/doc-library/en_ie/assets/public/western-digital/product/internal-drives/wd-blue-hdd/specification-sheet-wd-blue-mobile-sata-hdd.pdf#page=3) | 0.55 W | 1.4 W | 1.00 A |
+| [WD Black WD5000LPLX](https://documents.westerndigital.com/content/dam/doc-library/en_us/assets/public/western-digital/product/internal-drives/wd-black-hdd/product-brief-western-digital-wd-black-mobile-hdd.pdf#page=2) | 0.85 W | 2.0 W | 1.07 A |
+| **Both drives** | **1.40 W** | **3.4 W** | **2.07 A** |
+
+If both drives reached their rated peaks together, they would draw **10.35 W at 5 V**. We did not measure a simultaneous peak. Check the hub's per-port and combined current limits separately from the charger's wattage.
+
+### Estimate monthly electricity use
+
+Use a plug-in energy meter at the wall to include the entire setup. Install it only during a planned shutdown with both drives safely unmounted. Record at least 24 hours of normal use, starting and ending at a similar battery level.
+
+For a 30-day month, [multiply average watts by 720 hours and divide by 1,000](https://www1.eere.energy.gov/education/pdfs/lesson301.pdf#page=14). For example, a **5 W** average at the wall would use **3.6 kWh per month**. This is an example until we have a wall reading.
+
 ## Recognize a power problem before Android starts
 
 The phone stopped vibrating when we connected power. A computer detected its early bootloader about every five seconds. Android never finished starting. With the battery disconnected, we saw the early bootloader again.

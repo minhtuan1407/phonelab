@@ -4,7 +4,7 @@ This project uses a rooted Vsmart Active 3 (V530A, Android device name `coconut`
 
 The reference installation uses Android 10, Magisk, a powered USB-C hub and two 500 GB laptop drives. Check the kernel interfaces and power supply on your device before you adapt any scripts.
 
-Read the [connection order and recovery notes](../LEARNING.md) before connecting the drives.
+Read the [connection order and recovery notes](../LEARNING.md) before connecting the drives. The [power measurements](../LEARNING.md#power-consumption) separate phone input from the two drives' power requirements.
 
 ## Where the data goes
 

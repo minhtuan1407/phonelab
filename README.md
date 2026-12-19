@@ -53,6 +53,10 @@ USB or Wi-Fi   --> Local firewall --> HTTPS dashboard
 | :---: | :---: |
 | <img src="docs/images/vsmart-bench.jpg" height="396" alt="The phone, two drives and powered hub together on the bench"> | <img src="docs/images/immich-upload.png" height="396" alt="Immich showing a 918 MiB upload at 11 percent and 11 MB per second"> |
 
+### Power consumption
+
+The phone's USB input averaged **0.92 W during import** and **1.04 W during verification** in an earlier recovery. The hub and drives draw additional power. We have no wall reading for the complete server. See the [measurements, drive ratings and monthly energy calculation](LEARNING.md#power-consumption).
+
 ### Transfer speeds
 
 ![Browser showing a download in progress at 3.5 MB/s with 126 MB of 918 MB received](docs/images/immich-download.png)
