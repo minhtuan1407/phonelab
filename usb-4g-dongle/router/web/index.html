@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#101b23">
+  <title>UFI Router</title>
+  <link rel="stylesheet" href="/app.css">
+  <link rel="stylesheet" href="/vendor/xterm.css">
+  <script type="module" src="/app.mjs"></script>
+</head>
+<body>
+  <div id="login-screen" class="login-screen">
+    <form id="login-form" class="login-card">
+      <div class="brand"><span class="brand-icon" aria-hidden="true">⌁</span><span>UFI<span class="brand-light"> / router</span></span></div>
+      <p class="eyebrow">LOCAL MANAGEMENT</p>
+      <h1>Your connection.<br>Your control.</h1>
+      <p class="muted">Sign in to manage the hotspot, mobile data and device health.</p>
+      <label for="username">Administrator</label><input id="username" name="username" autocomplete="username" value="admin" required>
+      <label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required>
+      <p id="login-error" class="form-error" role="alert"></p>
+      <button id="login-submit" class="button primary" type="submit">Sign in <span aria-hidden="true">→</span></button>
+      <div class="login-foot"><span class="status-dot"></span> Works without an internet connection</div>
+    </form>
+  </div>
+
+  <div id="app-shell" class="app-shell" hidden>
+    <aside class="sidebar">
+      <div class="brand"><span class="brand-icon" aria-hidden="true">⌁</span><span>UFI<span class="brand-light"> / router</span></span></div>
+      <div class="sidebar-caption">DEVICE CONSOLE</div>
+      <nav aria-label="Router sections">
+        <button data-page="overview" class="nav-button active" aria-current="page"><span aria-hidden="true">◫</span> Overview</button>
+        <button data-page="cellular" class="nav-button"><span aria-hidden="true">▥</span> Cellular</button>
+        <button data-page="allowance" class="nav-button"><span aria-hidden="true">◴</span> Allowance</button>
+        <button data-page="wifi" class="nav-button"><span aria-hidden="true">⌁</span> Wi-Fi &amp; clients</button>
+        <button data-page="system" class="nav-button"><span aria-hidden="true">◈</span> System</button>
+        <button data-page="logs" class="nav-button"><span aria-hidden="true">≡</span> Logs</button>
+        <button data-page="configuration" class="nav-button"><span aria-hidden="true">⚙</span> Configuration</button>
+        <button data-page="terminal" class="nav-button"><span aria-hidden="true">›_</span> Terminal</button>
+      </nav>
+      <div class="sidebar-bottom"><span class="device-tag">UFI003_MB_V02</span><p>Native Linux router</p><button id="logout" class="text-button">Sign out ↗</button></div>
+    </aside>
+
+    <main>
+      <header class="topbar"><div><div class="eyebrow">YOUR LOCAL NETWORK</div><h1 id="page-title">Overview</h1></div><div class="connection"><span id="link-dot" class="status-dot"></span><span id="link-state">Connecting…</span></div></header>
+      <div id="connection-warning" class="notice warning" role="status" hidden></div>
+      <section id="pending-banner" class="notice pending" aria-live="polite" hidden>
+        <div><strong id="pending-title">Confirm Wi-Fi settings</strong><p id="pending-description"></p></div>
+        <div class="notice-actions"><button id="restart-settings" class="button primary" hidden>Restart to connect</button><button id="confirm-settings" class="button primary">Keep settings</button><button id="rollback-settings" class="button secondary">Restore previous</button></div>
+      </section>
+      <div id="toast" class="notice" role="status" hidden><span id="toast-message"></span><button id="toast-dismiss" class="icon-button" aria-label="Dismiss message">×</button></div>
+
+      <section id="view-overview" class="page">
+        <div class="two-columns align-start travel-cards">
+          <article class="card travel-card">
+            <div class="section-heading compact"><h2>Connection check</h2><button id="trip-check" type="button" class="button primary" disabled>Check connection</button></div>
+            <p id="trip-summary">Run a check to test the hotspot, DNS and internet.</p>
+            <div id="trip-results" hidden>
+              <dl class="details travel-probes">
+                <div><dt>Uplink at check</dt><dd id="trip-uplink"></dd></div>
+                <div><dt>Hotspot</dt><dd><strong id="trip-hotspot-state"></strong> <span id="trip-hotspot-detail"></span><small id="trip-hotspot-time"></small></dd></div>
+                <div><dt id="trip-dns-label">DNS lookup</dt><dd><strong id="trip-dns-state"></strong> <span id="trip-dns-detail"></span><small id="trip-dns-time"></small></dd></div>
+                <div><dt>Internet (HTTPS)</dt><dd><strong id="trip-https-state"></strong> <span id="trip-https-detail"></span><small id="trip-https-time"></small></dd></div>
+              </dl>
+              <p id="trip-dns-scope" class="hint">This check runs on the router. A phone with custom or private DNS may use a different resolver.</p>
+            </div>
+            <p id="trip-status" class="hint" role="status"></p>
+            <button id="trip-explain" type="button" class="button secondary" hidden disabled>Explain with Telnyx</button>
+            <p id="trip-explain-info" class="hint"></p>
+            <div id="trip-explanation" class="trip-explanation" role="status" hidden></div>
+          </article>
+          <article class="card travel-card">
+            <div class="section-heading compact"><h2>Last confirmed data balance</h2><button data-go="allowance" class="text-button">Open Allowance →</button></div>
+            <p id="trip-balance" class="large-metric">No reading yet</p>
+            <p id="trip-balance-at" class="muted"></p>
+            <p id="trip-balance-note" class="hint" role="status"></p>
+          </article>
+        </div>
+        <div class="section-heading"><div><h2>At a glance</h2><p>Live observations from your router.</p></div><span id="overview-hostname" class="mono muted">—</span></div>
+        <div class="status-grid">
+          <article class="card summary-card"><div class="card-label">MOBILE DATA <span aria-hidden="true">▥</span></div><h3 id="overview-data">Unavailable</h3><p id="overview-cell-detail" class="muted">Waiting for modem information</p><div class="card-footer"><span id="overview-operator">—</span><button data-action="cellular_connect" class="text-button mutation">Connect →</button></div></article>
+          <article class="card summary-card"><div class="card-label">WI-FI CONNECTION <span aria-hidden="true">⌁</span></div><h3 id="overview-wifi">Unavailable</h3><p id="overview-ssid" class="muted">—</p><div class="card-footer"><span id="overview-clients">Clients unavailable</span><button data-go="wifi" class="text-button">Manage →</button></div></article>
+          <article class="card summary-card"><div class="card-label">DEVICE UPTIME <span aria-hidden="true">◷</span></div><h3 id="overview-uptime">Unavailable</h3><p id="overview-os" class="muted">—</p><div class="card-footer"><span id="overview-temp">Temperature unavailable</span><button data-go="system" class="text-button">Health →</button></div></article>
+        </div>
+
+        <div class="two-columns">
+          <article class="card chart-card"><div class="card-label">CPU USAGE <span id="cpu-value" class="large-metric">—</span></div><svg class="chart" viewBox="0 0 560 120" role="img" aria-label="Recent average CPU usage"><path class="chart-grid" d="M0 10H560 M0 65H560 M0 119H560"/><path id="cpu-chart-path" class="chart-line" d=""/></svg><div class="chart-footer"><span>Recent history</span><span id="cpu-cores">Cores unavailable</span></div></article>
+          <article class="card chart-card"><div class="card-label">MEMORY IN USE <span id="ram-value" class="large-metric">—</span></div><svg class="chart" viewBox="0 0 560 120" role="img" aria-label="Recent memory usage"><path class="chart-grid" d="M0 10H560 M0 65H560 M0 119H560"/><path id="ram-chart-path" class="chart-line blue" d=""/></svg><div class="chart-footer"><span id="ram-available">Available memory unknown</span><span id="ram-total">—</span></div></article>
+        </div>
+        <article class="card"><div class="section-heading compact"><h2>Interface traffic</h2><span class="muted">Device counters · not carrier billing</span></div><div class="table-wrap"><table><thead><tr><th>Interface</th><th>Received</th><th>Transmitted</th></tr></thead><tbody id="traffic-body"></tbody></table></div></article>
+      </section>
+
+      <section id="view-cellular" class="page" hidden>
+        <div class="two-columns align-start">
+          <article class="card"><div class="section-heading compact"><h2>Mobile connection</h2><span id="cell-signal" class="badge">Unavailable</span></div><dl class="details"><div><dt>Modem state</dt><dd id="cell-state">—</dd></div><div><dt>Registration</dt><dd id="cell-registration">—</dd></div><div><dt>Operator</dt><dd id="cell-operator">—</dd></div><div><dt>Radio technology</dt><dd id="cell-technology">—</dd></div><div><dt>Data connection</dt><dd id="cell-data">—</dd></div><div><dt>Internet check</dt><dd id="cell-internet">Not tested</dd></div></dl><label class="check-label"><input id="cell-enabled" class="mutation" type="checkbox"> Enable mobile data</label><p id="cell-enabled-policy" class="hint">Saved policy unavailable.</p><p class="hint">This switch saves startup policy and changes the data connection. The connection state above shows the observed result.</p><div class="button-row"><button data-action="cellular_connect" class="button primary mutation">Connect data</button><button data-action="cellular_disconnect" class="button secondary mutation">Disconnect</button></div><p class="hint">Registration and signal do not establish internet access. Verify your SIM's data plan separately.</p></article>
+          <article class="card"><h2>APN profile</h2><p class="muted">Saved settings are used for the next data connection.</p><form id="cellular-form"><label class="check-label"><input id="cell-auto" type="checkbox"> Find APN automatically</label><label for="cell-apn">APN</label><input id="cell-apn" autocomplete="off" placeholder="Your carrier's APN"><label for="cell-user">Username <span class="optional">optional</span></label><input id="cell-user" autocomplete="off"><label for="cell-password">New password <span class="optional">optional</span></label><input id="cell-password" type="password" autocomplete="new-password" placeholder="Leave blank to keep the stored password"><label class="check-label"><input id="cell-clear-password" type="checkbox"> Clear the stored APN password</label><label class="check-label"><input id="cell-autoconnect" type="checkbox"> Allow automatic mobile-data connections</label><p id="cell-form-error" class="form-error" role="alert"></p><button class="button primary mutation" type="submit">Save APN profile</button></form></article>
+        </div>
+      </section>
+
+      <section id="view-allowance" class="page" hidden>
+        <div class="two-columns align-start">
+          <article class="card"><h2>Carrier allowance</h2><p class="muted">Ask your SIM provider for its remaining-data report.</p><p class="mono">*090*5#</p><button id="cell-balance-check" data-action="cellular_balance" class="button primary mutation">Check remaining data</button><p id="cell-balance-status" class="hint" role="status">No allowance lookup is available.</p><pre id="cell-balance-reply" class="carrier-reply" hidden></pre><p id="allowance-reply-at" class="hint"></p></article>
+          <article class="card"><h2>Daily checks</h2><dl class="details"><div><dt>Schedule</dt><dd id="allowance-schedule">Waiting for the controller</dd></div><div><dt>Latest attempt</dt><dd id="allowance-attempt">Not checked</dd></div><div><dt>Storage</dt><dd>On this dongle · up to 400 days</dd></div></dl><p class="hint">Checks run when the clock is synchronized, the modem is ready and the controller is idle. A successful manual check satisfies that day. Failed automatic attempts are not retried that day.</p><p id="allowance-history-error" class="form-error" role="status" hidden></p></article>
+        </div>
+        <article class="card travel-card">
+          <h2>Low-data warning</h2>
+          <p class="muted">Overview warns when a fresh carrier reading reaches your threshold.</p>
+          <form id="alert-form">
+            <label for="alert-threshold">Warning threshold (MB)</label>
+            <input id="alert-threshold" type="number" inputmode="numeric" min="1" max="1000000" step="1" value="500" required disabled>
+            <label class="check-label"><input id="alert-sms" type="checkbox" disabled> Send a Telnyx SMS when my balance crosses the threshold</label>
+            <div id="alert-numbers" hidden>
+              <p class="hint">SMS requires a fresh reading above the threshold followed by one at or below it. A saved number can stay blank.</p>
+              <div class="two-columns">
+                <div><label for="alert-from">Telnyx sender number</label><input id="alert-from" type="tel" maxlength="16" autocomplete="off" placeholder="Include + and country code"></div>
+                <div><label for="alert-to">Recipient number</label><input id="alert-to" type="tel" maxlength="16" autocomplete="off" placeholder="Include + and country code"></div>
+              </div>
+            </div>
+            <p id="alert-sms-state" class="hint"></p>
+            <div class="button-row"><button id="alert-save" type="submit" class="button primary" disabled>Save warning settings</button><span id="alert-feedback" class="hint" role="status"></span></div>
+          </form>
+        </article>
+        <article class="card chart-card"><div class="section-heading compact"><div><h2>Remaining data history</h2><p id="allowance-last-reading">No numeric reading yet</p></div><span id="allowance-chart-scale" class="muted"></span></div><p id="allowance-chart-empty" class="muted">No numeric history yet. Check the carrier allowance to start recording.</p><svg id="allowance-chart" class="chart allowance-chart" viewBox="0 0 640 200" role="img" aria-label="Daily carrier-reported remaining data in MB" hidden><path class="chart-grid" d="M16 16H624 M16 100H624 M16 184H624"/><path id="allowance-chart-path" class="chart-line" d=""/><g id="allowance-chart-points"></g></svg><div class="chart-footer"><span id="allowance-first-day"></span><span id="allowance-last-day"></span></div><p class="hint">Carrier-reported MB, one latest numeric reading per Vietnam calendar day. Missing readings leave gaps. Renewed allowances can rise. Billing dates and expiry are not inferred.</p></article>
+      </section>
+
+      <section id="view-wifi" class="page" hidden>
+        <article class="card"><h2>Wi-Fi mode</h2><fieldset id="wifi-mode-controls" class="wifi-mode-options"><legend>Choose one mode to prepare</legend><label class="wifi-mode-choice"><input id="wifi-hotspot-enabled" class="mutation" type="radio" name="wifi-mode" value="hotspot" checked> Hotspot</label><label class="wifi-mode-choice"><input id="wifi-client-enabled" class="mutation" type="radio" name="wifi-mode" value="client"> Join existing Wi-Fi</label></fieldset><p class="hint">Only one Wi-Fi mode can run at a time. Selecting a mode shows its saved settings. Prepare the settings, then restart and confirm to switch. The current connection is shown under Local access.</p></article>
+        <div class="two-columns align-start">
+          <div class="wifi-settings">
+          <article id="wifi-client-settings" class="card" hidden><h2>Join existing Wi-Fi</h2><p class="muted">Use a 2.4 GHz network for internet access without mobile data.</p><form id="wifi-client-form"><label for="wifi-client-ssid">Network name</label><input id="wifi-client-ssid" autocomplete="off" required><label for="wifi-client-password">Network password</label><input id="wifi-client-password" type="password" autocomplete="new-password" placeholder="Required for a new network"><p class="hint">WPA2 personal networks are supported. Joining another network replaces the hotspot. Choose Hotspot to broadcast the saved hotspot again. Changes take effect after a router restart and confirmation. USB management remains available.</p><p id="wifi-client-error" class="form-error" role="alert"></p><button class="button primary mutation" type="submit">Prepare Wi-Fi connection</button></form></article>
+          <article id="wifi-hotspot-settings" class="card"><h2>Hotspot settings</h2><p class="muted">2.4 GHz · WPA2-PSK / CCMP</p><form id="wifi-form"><label for="wifi-ssid">Wi-Fi name</label><input id="wifi-ssid" autocomplete="off" required><label for="wifi-password">New Wi-Fi password</label><input id="wifi-password" type="password" autocomplete="new-password" placeholder="Leave blank to keep the current password"><label for="wifi-channel">Channel</label><select id="wifi-channel"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option><option>11</option></select><label for="wifi-dns-mode">DNS for hotspot clients</label><select id="wifi-dns-mode"><option value="auto">Automatic (hotspot gateway)</option><option value="custom">Custom IPv4 servers</option></select><div id="wifi-dns-fields" hidden><label for="wifi-dns">DNS server addresses</label><input id="wifi-dns" autocomplete="off" placeholder="192.0.2.53, 198.51.100.53"><p class="hint">Up to four distinct IPv4 addresses, separated by commas or spaces. Use servers reachable through your active uplink.</p></div><p class="hint">DNS applies only to hotspot clients after restart and confirmation. Reconnect clients or renew their DHCP lease. The router’s own DNS is unchanged.</p><p class="hint">Save this profile to return to the travel hotspot after a restart. Confirm within 90 seconds after startup, or the previous mode is restored through another restart.</p><p id="wifi-form-error" class="form-error" role="alert"></p><button class="button primary mutation" type="submit">Prepare hotspot</button></form></article>
+          </div>
+          <article class="card"><h2>Local access</h2><dl class="details"><div><dt>Current mode</dt><dd id="wifi-mode-label">—</dd></div><div><dt>Wi-Fi IPv4 address</dt><dd id="wifi-ipv4" class="mono">—</dd></div><div><dt>Local hostname</dt><dd><a href="https://example-router.local/">example-router.local</a></dd></div><div><dt>USB address</dt><dd class="mono">192.168.71.1</dd></div><div><dt>Connection state</dt><dd id="wifi-state">—</dd></div><div><dt>Driver mode</dt><dd id="wifi-mode">—</dd></div><div><dt>Channel</dt><dd id="wifi-live-channel">—</dd></div></dl><p class="hint">Joined networks assign an address through DHCP. This installation’s saved hotspot address is 192.168.72.1. The local hostname requires mDNS support on your computer. SSH uses your administrator key.</p></article>
+        </div>
+        <article class="card"><div class="section-heading compact"><h2>Wi-Fi stations</h2><span id="clients-count" class="badge">—</span></div><p class="muted">Station observations with matching, unexpired DHCP leases.</p><div class="table-wrap"><table><thead><tr><th>Device</th><th>IP address</th><th>MAC address</th><th>Signal</th><th>Authorization</th></tr></thead><tbody id="clients-body"></tbody></table></div></article>
+      </section>
+
+      <section id="view-system" class="page" hidden>
+        <div class="two-columns align-start"><article class="card"><h2>Device health</h2><dl id="system-health" class="details"></dl></article><article class="card"><h2>System information</h2><dl id="system-info" class="details"></dl><p class="hint">Resource values come from the running system. Unavailable measurements remain marked as unavailable.</p></article></div>
+        <article class="card"><h2>Status lights</h2><dl class="details"><div><dt>Green steady</dt><dd>Local Wi-Fi connection and dashboard ready</dd></div><div><dt>Green slow blink</dt><dd>Starting or applying settings; confirmation may be needed</dd></div><div><dt>Blue short pulse</dt><dd>Mobile network registered, no data session</dd></div><div><dt>Blue fast blink</dt><dd>Modem searching or connecting</dd></div><div><dt>Blue steady</dt><dd>Mobile data session connected</dd></div><div><dt>Blue off</dt><dd>No active or known mobile-data state, including an absent or locked SIM</dd></div><div><dt>Red fast blink</dt><dd>Local service, Wi-Fi or recovery needs attention</dd></div></dl><p class="hint">Steady red with blinking green means startup during the first 30 seconds of boot. Blue does not verify Internet access. Open Logs for fault details.</p></article>
+        <article class="card danger-card"><div><h2>Restart device</h2><p class="muted">Wi-Fi and management access disconnect briefly during startup.</p></div><button id="reboot-open" class="button danger mutation">Restart router</button></article>
+      </section>
+
+      <section id="view-logs" class="page" hidden><article class="card"><div class="section-heading compact"><div><h2>Recent service logs</h2><p>Newest entries first. Credential and identity details are hidden.</p></div><div class="button-row"><label class="check-label"><input id="logs-auto" type="checkbox"> Auto refresh</label><button id="logs-refresh" class="button secondary">Refresh</button></div></div><pre id="logs-text" class="logs">Select Refresh to load recent logs.</pre><p id="logs-limit" class="hint"></p></article></section>
+
+      <section id="view-configuration" class="page" hidden><div class="two-columns align-start"><article class="card"><h2>Export configuration</h2><p class="muted">Download the Wi-Fi and APN settings. Passwords, SSH keys and the web login are excluded.</p><button id="config-export" class="button secondary">Download JSON ↓</button></article><article class="card"><h2>Import configuration</h2><p class="muted">Review a router configuration before applying it. Exports omit passwords. A different joined Wi-Fi network needs its password; blank credentials can retain the matching saved values.</p><label for="config-file">Configuration file</label><input id="config-file" type="file" accept="application/json,.json"><p id="config-preview" class="hint">No file selected.</p><p id="config-error" class="form-error" role="alert"></p><button id="config-import" class="button primary mutation" disabled>Apply imported settings</button></article></div></section>
+      <section id="view-terminal" class="page" hidden><article class="card terminal-card"><div class="section-heading compact"><div><h2>Device terminal</h2><p class="muted">Interactive administrator shell on this dongle.</p></div><span id="terminal-status" class="badge" role="status" aria-live="polite">Disconnected</span></div><div class="button-row terminal-toolbar"><button id="terminal-connect" class="button primary">Connect</button><button id="terminal-disconnect" class="button secondary" disabled>Disconnect</button><button id="terminal-clear" class="button secondary">Clear</button><button id="terminal-interrupt" class="button secondary" disabled>Ctrl-C</button><button id="terminal-escape" class="button secondary" disabled>Esc</button><button id="terminal-tab" class="button secondary" disabled>Tab</button></div><div id="terminal-host" class="terminal-host" aria-label="Interactive device terminal"></div><p class="hint">Runs as root, like SSH. One session at a time. Leaving this tab closes the shell. Sessions close after 10 minutes without keyboard input or one hour total. Shell history is disabled.</p></article></section>
+      <footer>UFI Router <span>Local by design. No external assets required.</span></footer>
+    </main>
+  </div>
+
+  <dialog id="reboot-dialog"><h2>Restart router</h2><p>Wi-Fi and management access will disconnect. Saved Wi-Fi changes take effect at startup. Confirm them within 90 seconds or recovery requests a restart into the previous mode.</p><div class="button-row"><button id="reboot-cancel" class="button secondary">Cancel</button><button id="reboot-confirm" class="button danger">Restart device</button></div></dialog>
+</body>
+</html>

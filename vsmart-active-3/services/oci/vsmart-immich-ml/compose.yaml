@@ -1,0 +1,51 @@
+name: vsmart-immich-ml
+services:
+  inference:
+    # Immich v3.4.2, the version installed on the Vsmart.
+    image: ghcr.io/immich-app/immich-machine-learning@sha256:739405742a79bd7447227c553bb62ed5491aa36acf00bc667af7f9c93b6fae91
+    pull_policy: never
+    restart: unless-stopped
+    read_only: true
+    user: "65534:65534"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    cpus: 2.0
+    mem_limit: 6g
+    pids_limit: 256
+    environment:
+      HOME: /tmp
+      TZ: Asia/Ho_Chi_Minh
+      IMMICH_HOST: "0.0.0.0"
+      IMMICH_PORT: "3003"
+      MACHINE_LEARNING_CACHE_FOLDER: /cache
+      MACHINE_LEARNING_WORKERS: "1"
+      MACHINE_LEARNING_REQUEST_THREADS: "2"
+      MACHINE_LEARNING_MODEL_INTRA_OP_THREADS: "2"
+      MACHINE_LEARNING_MODEL_INTER_OP_THREADS: "1"
+      MACHINE_LEARNING_HTTP_KEEPALIVE_TIMEOUT_S: "30"
+      MACHINE_LEARNING_MODEL_TTL: "900"
+      HF_HUB_OFFLINE: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+      NO_COLOR: "true"
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,noexec,size=512m,mode=1777
+    volumes:
+      - models:/cache
+    networks:
+      isolated:
+        ipv4_address: 172.30.70.2
+    logging:
+      driver: local
+      options:
+        max-size: 2m
+        max-file: "2"
+networks:
+  isolated:
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.30.70.0/29
+volumes:
+  models:
+    external: true
+    name: vsmart_immich_models

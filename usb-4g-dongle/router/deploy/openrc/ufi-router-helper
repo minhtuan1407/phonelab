@@ -1,0 +1,21 @@
+#!/sbin/openrc-run
+description="Bounded router controller with independent settings recovery"
+supervisor=supervise-daemon
+command=/usr/local/lib/ufi-router/helper-sandbox
+output_logger="logger -t ufi-router-helper"
+error_logger="logger -t ufi-router-helper"
+respawn_delay=2
+respawn_max=5
+respawn_period=60
+retry="TERM/95/KILL/5"
+umask=0077
+depend() {
+    need ufi-management-firewall dbus
+    use logger networkmanager modemmanager
+    after networkmanager
+}
+start_pre() {
+    checkpath -d -m 0750 -o root:ufi-router /run/ufi-router-control || return
+    checkpath -d -m 0700 -o root:root /var/lib/ufi-router-control || return
+    checkpath -d -m 0700 -o root:root /run/ufi-router-reboot
+}

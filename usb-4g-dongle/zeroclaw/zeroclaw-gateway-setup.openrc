@@ -1,0 +1,25 @@
+#!/sbin/openrc-run
+description="Provision and verify the budgeted ZeroClaw gateway"
+command=/usr/local/lib/zeroclaw/activate-gateway
+command_args="--wait"
+command_background=true
+pidfile=/run/zeroclaw-gateway-setup.pid
+command_user="root:root"
+output_log=/dev/null
+error_log=/dev/null
+umask=0077
+
+depend() {
+    need localmount
+    after networkmanager zeroclaw-telegram
+}
+
+status() {
+    # A completed one-shot intentionally has no worker PID.
+    if { service_started || service_crashed; } && [ -f /etc/zeroclaw/gateway.active ] &&
+       grep -Eq '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z active$' /etc/zeroclaw/gateway-setup.status 2>/dev/null; then
+        einfo "Gateway setup completed"
+        return 0
+    fi
+    default_status
+}

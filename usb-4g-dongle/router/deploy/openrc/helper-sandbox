@@ -1,0 +1,17 @@
+#!/bin/sh
+set -eu
+umask 077
+ulimit -n 128
+# Keep the real PID/network/IPC namespaces: NM, reboot and logread need them.
+exec /bin/setpriv --regid ufi-router --clear-groups \
+    /usr/bin/bwrap --die-with-parent --new-session --unshare-uts \
+    --ro-bind / / --dev /dev --ro-bind /sys /sys \
+    --tmpfs /tmp --tmpfs /var/tmp --tmpfs /root --tmpfs /home \
+    --tmpfs /.debian \
+    --bind /etc/NetworkManager/system-connections /etc/NetworkManager/system-connections \
+    --bind /var/lib/ufi-router-control /var/lib/ufi-router-control \
+    --bind /run/ufi-router-control /run/ufi-router-control \
+    --bind /run/openrc /run/openrc --bind /run/ufi-router-reboot /run/ufi-router-reboot \
+    --cap-drop ALL --cap-add CAP_NET_ADMIN --cap-add CAP_SYS_BOOT --cap-add CAP_SETPCAP \
+    -- /bin/setpriv --no-new-privs --bounding-set=-all,+net_admin,+sys_boot \
+    --inh-caps=-all --ambient-caps=-all /usr/local/lib/ufi-router/routerd helper

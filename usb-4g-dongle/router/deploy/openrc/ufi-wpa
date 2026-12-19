@@ -1,0 +1,11 @@
+#!/sbin/openrc-run
+description="D-Bus supplicant, interfaces owned only by NetworkManager"
+supervisor=supervise-daemon
+command=/sbin/wpa_supplicant
+command_args="-u"
+respawn_delay=2
+depend() {
+    need dbus
+    before networkmanager
+    after udev-settle
+}

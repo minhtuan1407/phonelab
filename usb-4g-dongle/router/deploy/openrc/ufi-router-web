@@ -1,0 +1,15 @@
+#!/sbin/openrc-run
+description="Unprivileged local HTTPS dashboard"
+supervisor=supervise-daemon
+command=/usr/local/lib/ufi-router/web-sandbox
+output_logger="logger -t ufi-router-web"
+error_logger="logger -t ufi-router-web"
+respawn_delay=2
+respawn_max=5
+respawn_period=60
+retry="TERM/10/KILL/5"
+umask=0077
+depend() {
+    need ufi-management-firewall ufi-router-helper
+    use logger ufi-router-terminal
+}

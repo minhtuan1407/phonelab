@@ -1,0 +1,12 @@
+#!/bin/sh
+# Fixed NetworkManager dispatcher operation. No submitted values enter commands.
+set -eu
+[ "${1:-}" = wlan0 ] || exit 0
+case "${2:-}" in
+    up|dhcp4-change)
+        exec /usr/local/lib/ufi-router/routerd management-addresses
+        ;;
+    down)
+        exec /usr/local/lib/ufi-router/routerd management-addresses clear
+        ;;
+esac

@@ -1,0 +1,18 @@
+[Unit]
+Description=Immich inference for Vsmart over WireGuard
+DefaultDependencies=no
+After=sysinit.target wg-quick@wg0.service netfilter-persistent.service docker.service
+Conflicts=shutdown.target
+Before=shutdown.target
+Wants=wg-quick@wg0.service docker.service
+
+[Socket]
+ListenStream=10.77.0.1:3003
+BindToDevice=wg0
+FreeBind=true
+IPAddressDeny=any
+IPAddressAllow=10.77.0.12/32
+NoDelay=true
+
+[Install]
+WantedBy=multi-user.target

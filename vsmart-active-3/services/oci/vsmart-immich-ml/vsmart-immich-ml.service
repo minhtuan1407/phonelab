@@ -1,0 +1,16 @@
+[Unit]
+Description=Forward Vsmart inference requests to the isolated Immich ML container
+Requires=vsmart-immich-ml.socket
+After=vsmart-immich-ml.socket
+
+[Service]
+ExecStart=/usr/lib/systemd/systemd-socket-proxyd 172.30.70.2:3003
+DynamicUser=yes
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+RestrictAddressFamilies=AF_INET AF_UNIX
+IPAddressDeny=any
+IPAddressAllow=172.30.70.2/32 10.77.0.12/32

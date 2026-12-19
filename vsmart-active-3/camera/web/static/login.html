@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title data-i18n="Sign in · Home camera">Đăng nhập · Camera gia đình</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script defer src="/static/i18n.js"></script>
+  <script defer src="/static/app.js"></script>
+</head>
+<body class="login-page">
+  <header class="topbar">
+    <div class="shell bar-inner">
+      <div class="brand"><span class="camera-mark" aria-hidden="true"></span><span data-i18n="Home camera">Camera gia đình</span></div>
+      <button id="login-language" class="quiet-button" type="button" lang="en">English</button>
+    </div>
+  </header>
+  <main class="login-main">
+    <section class="login-card" aria-labelledby="login-title">
+      <p class="device-name">Vsmart Active 3</p>
+      <h1 id="login-title" data-i18n="Sign in to your camera">Đăng nhập</h1>
+      <p class="login-help" data-i18n="Open the live view from your home network.">Nhập tên và mật khẩu để xem camera.</p>
+      <form id="login-form" action="/api/login" method="post">
+        <div class="field">
+          <label for="username" data-i18n="Username">Tên đăng nhập</label>
+          <input id="username" name="username" required autocomplete="username" autocapitalize="none" spellcheck="false">
+        </div>
+        <div class="field">
+          <label for="password" data-i18n="Password">Mật khẩu</label>
+          <div class="password-field">
+            <input id="password" name="password" type="password" required autocomplete="current-password">
+            <button id="reveal" type="button" aria-label="Hiện mật khẩu" aria-controls="password">Hiện</button>
+          </div>
+        </div>
+        <label class="remember-login">
+          <input type="checkbox" id="remember" checked>
+          <span data-i18n="Stay signed in for 1 year on this device">Giữ đăng nhập trên máy này trong 1 năm</span>
+        </label>
+        <p id="login-error" class="feedback error" role="alert"></p>
+        <button id="sign-in" class="primary-button" type="submit">Đăng nhập</button>
+      </form>
+      <noscript><p>Hãy bật JavaScript trong trình duyệt để đăng nhập.</p><p lang="en">Turn on JavaScript in your browser to sign in.</p></noscript>
+    </section>
+  </main>
+</body>
+</html>

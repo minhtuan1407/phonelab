@@ -1,0 +1,154 @@
+# ZeroClaw 0.9.0 template for the separate CLI and Telegram instances.
+# The root launcher/service inject credentials. Keep them out of this file.
+schema_version = 4
+
+[providers.models.custom.telnyx]
+uri = "https://api.telnyx.com/v2/ai/openai"
+model = "zai-org/GLM-5.3"
+wire_api = "chat_completions"
+native_tools = true
+max_tokens = 4096
+timeout_secs = 120
+context_window = 1048576
+
+[agents.telnyx]
+mcp_bundles = ["owner_memory"]
+model_provider = "custom.telnyx"
+risk_profile = "readonly"
+runtime_profile = "general"
+channels = ["telegram.home"]
+
+[agents.telnyx.workspace]
+path = "/var/lib/zeroclaw/agents/telnyx/workspace"
+unrestricted_filesystem = false
+
+[agents.telnyx.memory]
+backend = "none"
+
+
+[agents.orchestrator]
+mcp_bundles = ["owner_memory"]
+model_provider = "custom.telnyx"
+risk_profile = "readonly"
+runtime_profile = "general"
+
+[agents.orchestrator.workspace]
+path = "/var/lib/zeroclaw/agents/orchestrator/workspace"
+unrestricted_filesystem = false
+
+[agents.orchestrator.memory]
+backend = "none"
+
+[agents.analyst]
+mcp_bundles = ["owner_memory"]
+model_provider = "custom.telnyx"
+risk_profile = "readonly"
+runtime_profile = "general"
+
+[agents.analyst.workspace]
+path = "/var/lib/zeroclaw/agents/analyst/workspace"
+unrestricted_filesystem = false
+
+[agents.analyst.memory]
+backend = "none"
+
+[agents.dev]
+mcp_bundles = ["owner_memory"]
+model_provider = "custom.telnyx"
+risk_profile = "readonly"
+runtime_profile = "general"
+
+[agents.dev.workspace]
+path = "/var/lib/zeroclaw/agents/dev/workspace"
+unrestricted_filesystem = false
+
+[agents.dev.memory]
+backend = "none"
+
+[agents.scribe]
+mcp_bundles = ["owner_memory"]
+model_provider = "custom.telnyx"
+risk_profile = "readonly"
+runtime_profile = "general"
+
+[agents.scribe.workspace]
+path = "/var/lib/zeroclaw/agents/scribe/workspace"
+unrestricted_filesystem = false
+
+[agents.scribe.memory]
+backend = "none"
+
+# Match the restricted file-read policy used by the local probe.
+[risk_profiles.readonly]
+level = "readonly"
+workspace_only = true
+allowed_tools = ["file_read"]
+allowed_commands = []
+forbidden_paths = []
+
+[runtime_profiles.general]
+agentic = true
+max_tool_iterations = 16
+max_history_messages = 32
+max_context_tokens = 16384
+compact_context = true
+parallel_tools = false
+single_tool_rounds = false
+max_system_prompt_chars = 14000
+max_tool_result_chars = 4096
+
+[runtime]
+kind = "native"
+shell = "/bin/ash"
+
+[tools]
+optional = []
+
+# Keep the optional memory server inactive in the public example.
+[mcp]
+enabled = false
+
+[[mcp.servers]]
+name = "telnyx_memory"
+transport = "stdio"
+command = "/usr/local/lib/zeroclaw/telnyx-memory"
+tool_timeout_secs = 40
+pinned_resources = ["telnyx-memory://owner/summary"]
+
+[mcp_bundles.owner_memory]
+servers = ["telnyx_memory"]
+
+[channels]
+cli = false
+max_concurrent_per_channel = 1
+message_timeout_secs = 150
+session_persistence = false
+show_tool_calls = false
+ack_reactions = false
+
+[channels.telegram.home]
+enabled = false
+mention_only = true
+per_user_session = true
+# OpenRC enables this channel and injects its token from /opt/.env.
+
+[peer_groups.telegram_home]
+channel = "telegram.home"
+# Set the user's explicitly supplied identity only in the private live config.
+external_peers = []
+
+[memory]
+backend = "none"
+auto_save = false
+hygiene_enabled = false
+embedding_provider = "none"
+
+[observability]
+backend = "none"
+log_persistence = "none"
+
+[gateway]
+host = "127.0.0.1"
+require_pairing = true
+check_updates = false
+allow_self_upgrade = false

@@ -1,0 +1,20 @@
+#!/sbin/openrc-run
+description="Private administrator terminal broker for the authenticated dashboard"
+supervisor=supervise-daemon
+command=/usr/local/lib/ufi-router/routerd
+command_args="terminal-helper"
+output_logger="logger -t ufi-router-terminal"
+error_logger="logger -t ufi-router-terminal"
+respawn_delay=2
+respawn_max=5
+respawn_period=60
+retry="TERM/8/KILL/2"
+umask=0077
+depend() {
+    need localmount
+    use logger
+    before ufi-router-web
+}
+start_pre() {
+    checkpath -d -m 0750 -o root:ufi-router /run/ufi-router-terminal
+}

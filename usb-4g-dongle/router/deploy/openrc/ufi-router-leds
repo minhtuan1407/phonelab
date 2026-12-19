@@ -1,0 +1,23 @@
+#!/sbin/openrc-run
+description="Physical status lights for startup, local access and mobile data"
+supervisor=supervise-daemon
+command=/usr/local/lib/ufi-router/led-runner
+output_logger="logger -t ufi-router-leds"
+error_logger="logger -t ufi-router-leds"
+respawn_delay=2
+respawn_max=5
+respawn_period=60
+retry="TERM/10/KILL/5"
+umask=0077
+depend() {
+    need localmount
+    use logger
+    after udev-settle
+    before networkmanager ufi-router-helper ufi-router-web
+}
+start_pre() {
+    checkpath -d -m 0700 -o root:root /run/ufi-router-leds
+}
+stop_post() {
+    /usr/local/lib/ufi-router/led-sandbox --fault >/dev/null 2>&1 || true
+}

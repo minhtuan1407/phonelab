@@ -1,0 +1,30 @@
+[Unit]
+Description=UFI router local HTTPS dashboard
+Wants=ufi-router-helper.service ufi-router-terminal.service
+Requires=ufi-management-firewall.service
+After=ufi-router-helper.service ufi-management-firewall.service ufi-router-terminal.service
+
+[Service]
+Type=simple
+User=ufi-router
+Group=ufi-router
+ExecStart=/usr/local/lib/ufi-router/routerd web
+UMask=0077
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+LockPersonality=yes
+LimitNOFILE=256
+TasksMax=64
+
+[Install]
+WantedBy=multi-user.target

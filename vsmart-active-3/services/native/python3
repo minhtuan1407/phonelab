@@ -1,0 +1,7 @@
+#!/system/bin/sh
+# Alpine's Python from the admin chroot, run on the Android side through
+# Alpine's own musl loader, so scripts can call svc.sh and BusyBox directly.
+A=/data/vsmart-native/rootfs/admin
+export PYTHONHOME=$A/usr
+export SSL_CERT_FILE=$A/etc/ssl/certs/ca-certificates.crt
+exec "$A/lib/ld-musl-aarch64.so.1" --library-path "$A/usr/lib:$A/lib" "$A/usr/bin/python3" "$@"

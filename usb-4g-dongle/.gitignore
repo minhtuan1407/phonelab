@@ -1,0 +1,12 @@
+/cache/
+/backups/
+/logs/
+/secrets/
+/build/
+__pycache__/
+.pytest_cache/
+*.bin
+*.img
+*.mbn
+*.key
+*.pem

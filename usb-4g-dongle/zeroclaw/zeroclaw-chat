@@ -1,0 +1,38 @@
+#!/bin/sh
+# On-demand root assistant for the user's dongle.
+set -eu
+role=telnyx
+if [ "${1:-}" = '--role' ]; then
+    if [ "$#" -lt 2 ] || [ -z "$2" ]; then
+        printf '%s\n' '--role requires a role name.' >&2
+        exit 2
+    fi
+    role=$2
+    shift 2
+    case "$role" in
+        telnyx|orchestrator|analyst|dev|scribe) ;;
+        *) printf '%s\n' 'Unknown role. Use orchestrator, analyst, dev or scribe.' >&2; exit 2 ;;
+    esac
+fi
+if [ "$(id -u)" -ne 0 ]; then
+    printf '%s\n' 'Run this launcher through the existing administrator SSH or terminal.' >&2
+    exit 1
+fi
+umask 077
+ulimit -c 0
+# Select the route while holding a shared lock. The launcher keeps it until
+# the native CLI exits. Its tools and their children do not inherit the lock.
+exec 8>>/run/zeroclaw-route.lock
+if ! flock -sn 8; then
+    printf '%s\n' 'Waiting for the ZeroClaw provider switch to finish.' >&2
+    flock -s 8 || exit 1
+fi
+. /etc/zeroclaw/model-env.sh || exit 1
+zeroclaw_model_env || exit 1
+# The managed service owns Telegram polling. Interactive chat must not poll it.
+unset TELEGRAM_ZEROCLAW_TOKEN ZEROCLAW_channels__telegram__home__bot_token
+ZEROCLAW_channels__telegram__home__enabled=false
+export ZEROCLAW_channels__telegram__home__enabled
+cd "/var/lib/zeroclaw/agents/$role/workspace"
+/usr/local/bin/zeroclaw --config-dir /var/lib/zeroclaw agent --agent "$role" "$@" 8>&-
+exit $?

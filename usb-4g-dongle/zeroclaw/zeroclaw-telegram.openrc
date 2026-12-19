@@ -1,0 +1,32 @@
+#!/sbin/openrc-run
+description="Private Telegram channel for the native Telnyx GLM-5.3 agent"
+supervisor=supervise-daemon
+command=/usr/local/bin/zeroclaw-private-telegram
+command_args="--config-dir /var/lib/zeroclaw-telegram channel start"
+command_user="root:root"
+directory=/var/lib/zeroclaw-telegram
+input_file=/dev/null
+output_log=/dev/null
+error_log=/dev/null
+no_new_privs=yes
+respawn_delay=3
+respawn_max=5
+respawn_period=60
+retry="TERM/8/KILL/2"
+umask=0077
+
+depend() {
+    need localmount
+    after networkmanager
+}
+
+start_pre() {
+    ulimit -c 0
+    . /etc/zeroclaw/model-env.sh || return 1
+    zeroclaw_model_env || return 1
+    unset TELEGRAM_ZEROCLAW_TOKEN ZEROCLAW_channels__telegram__home__bot_token
+    ZEROCLAW_channels__telegram__home__bot_token=$(zeroclaw_read_credential /opt/.env TELEGRAM_ZEROCLAW_TOKEN) || return 1
+    ZEROCLAW_channels__telegram__home__enabled=true
+    export ZEROCLAW_channels__telegram__home__bot_token
+    export ZEROCLAW_channels__telegram__home__enabled
+}

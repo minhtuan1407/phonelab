@@ -1,0 +1,8 @@
+services:
+  immich-server:
+    volumes:
+      - type: bind
+        source: /srv/storage/immich
+        target: /data
+        bind:
+          create_host_path: false

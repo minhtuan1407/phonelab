@@ -1,0 +1,10 @@
+[Unit]
+Description=Refresh Vsmart local HTTPS certificates from Caddy
+
+[Timer]
+OnCalendar=*-*-* 04,16:23:00
+RandomizedDelaySec=15m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

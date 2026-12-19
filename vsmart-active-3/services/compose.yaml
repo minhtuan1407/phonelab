@@ -1,0 +1,66 @@
+name: phone-server
+
+services:
+  immich-server:
+    image: ghcr.io/immich-app/immich-server:v3.4.2@sha256:fc880c1bf665b4aab1e74c15e56ab871225989cd546536e6b77e771869af06bd
+    env_file:
+      - ./secrets/immich.env
+    environment:
+      TZ: Asia/Ho_Chi_Minh
+      IMMICH_CONFIG_FILE: /config/immich.json
+    volumes:
+      - ./data/library:/data
+      - ./immich-config.json:/config/immich.json:ro
+    ports:
+      - '2283:2283'
+    depends_on:
+      database:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      disable: false
+
+  redis:
+    image: docker.io/valkey/valkey:9@sha256:418652cfb58ef879d4978c33553735d7147016032d5aefaa14c828e611eb9dfd
+    healthcheck:
+      test: redis-cli ping | grep -q PONG || exit 1
+    restart: unless-stopped
+
+  database:
+    image: ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0@sha256:bcf63357191b76a916ae5eb93464d65c07511da41e3bf7a8416db519b40b1c23
+    env_file:
+      - ./secrets/database.env
+    environment:
+      POSTGRES_INITDB_ARGS: --data-checksums
+    volumes:
+      - ./data/postgres:/var/lib/postgresql/data
+    shm_size: 128mb
+    restart: unless-stopped
+    healthcheck:
+      disable: false
+
+  pihole:
+    image: docker.io/pihole/pihole:2026.10.1@sha256:30f803ad5dd60ff96cc0a63008a2e9271af481c1b0399a182192b2e91152c1f9
+    environment:
+      TZ: Asia/Ho_Chi_Minh
+      WEBPASSWORD_FILE: pihole_webpasswd
+      FTL_CMD: 'no-daemon -- --local=/camera.lab.example.org/ --local=/photo-lan.lab.example.org/ --local=/photo.lab.example.org/ --host-record=photo.lab.example.org,192.168.50.55,60'
+      FTLCONF_dns_listeningMode: ALL
+      FTLCONF_dns_upstreams: 192.0.2.53;192.0.2.54
+      FTLCONF_ntp_sync_active: 'false'
+      FTLCONF_database_maxDBdays: '7'
+    ports:
+      - '1053:53/tcp'
+      - '1053:53/udp'
+      - '8080:80/tcp'
+    volumes:
+      - ./data/pihole:/etc/pihole
+    secrets:
+      - pihole_webpasswd
+    restart: unless-stopped
+
+secrets:
+  pihole_webpasswd:
+    file: ./secrets/pihole_webpasswd

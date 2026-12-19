@@ -1,0 +1,36 @@
+[Unit]
+Description=UFI router observation and bounded control helper
+Wants=NetworkManager.service ModemManager.service
+Requires=ufi-management-firewall.service
+After=NetworkManager.service ufi-management-firewall.service
+
+[Service]
+Type=simple
+User=root
+Group=ufi-router
+ExecStart=/usr/local/lib/ufi-router/routerd helper
+RuntimeDirectory=ufi-router-control
+RuntimeDirectoryMode=0750
+StateDirectory=ufi-router-control
+StateDirectoryMode=0700
+UMask=0077
+Restart=on-failure
+RestartSec=2
+TimeoutStopSec=95
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/etc/NetworkManager/system-connections
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_SYS_BOOT
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+LockPersonality=yes
+LimitNOFILE=128
+TasksMax=64
+
+[Install]
+WantedBy=multi-user.target

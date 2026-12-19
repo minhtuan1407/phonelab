@@ -1,0 +1,8 @@
+#!/sbin/openrc-run
+description="Queue a fixed restart independently of the dashboard request"
+command=/usr/local/lib/ufi-router/reboot-queue
+command_background=true
+pidfile=/run/ufi-router-reboot/pid
+retry="TERM/1/KILL/1"
+# The already-running helper creates this runtime directory. Do not pull boot
+# services into the bounded helper's capability/filesystem sandbox.

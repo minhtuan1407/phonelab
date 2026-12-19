@@ -1,0 +1,12 @@
+#!/sbin/openrc-run
+description="Pinned RNDIS USB management gadget"
+depend() {
+    need sysfs dev-mount
+    after udev-settle
+    before networkmanager
+}
+start() {
+    ebegin "Creating USB management gadget"
+    /usr/local/lib/ufi-router/usb-gadget
+    eend $?
+}

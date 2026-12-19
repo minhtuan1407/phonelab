@@ -1,0 +1,22 @@
+#!/bin/sh
+# The fallback runs after the sandbox exits, including an unexpected crash.
+set -eu
+child=
+fault() {
+    /usr/local/lib/ufi-router/led-sandbox --fault || true
+}
+stop() {
+    trap - HUP INT TERM
+    if [ -n "$child" ]; then
+        kill -TERM "$child" 2>/dev/null || true
+        wait "$child" 2>/dev/null || true
+    fi
+    exit 0
+}
+trap fault EXIT
+trap stop HUP INT TERM
+/usr/local/lib/ufi-router/led-sandbox &
+child=$!
+result=0
+wait "$child" || result=$?
+exit "$result"

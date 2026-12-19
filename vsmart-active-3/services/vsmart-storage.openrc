@@ -1,0 +1,20 @@
+#!/sbin/openrc-run
+description="Pool enrolled USB drives at /srv/storage"
+supervisor="supervise-daemon"
+command="/usr/local/sbin/vsmart-storage"
+command_args="watch"
+respawn_delay=5
+respawn_period=60
+retry="TERM/120/KILL/5"
+
+depend() {
+    after localmount
+}
+
+start_pre() {
+    /usr/local/sbin/vsmart-storage init
+}
+
+stop_post() {
+    /usr/local/sbin/vsmart-storage stop
+}

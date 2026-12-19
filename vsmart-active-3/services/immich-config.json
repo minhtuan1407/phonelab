@@ -1,0 +1,46 @@
+{
+  "machineLearning": {
+    "enabled": false
+  },
+  "ffmpeg": {
+    "threads": 1,
+    "transcode": "disabled",
+    "targetResolution": "1080",
+    "maxBitrate": "6M",
+    "targetVideoCodec": "h264",
+    "targetAudioCodec": "aac",
+    "preset": "ultrafast"
+  },
+  "job": {
+    "thumbnailGeneration": {
+      "concurrency": 1
+    },
+    "metadataExtraction": {
+      "concurrency": 1
+    },
+    "videoConversion": {
+      "concurrency": 1
+    },
+    "smartSearch": {
+      "concurrency": 1
+    },
+    "faceDetection": {
+      "concurrency": 1
+    },
+    "ocr": {
+      "concurrency": 1
+    }
+  },
+  "image": {
+    "extractEmbedded": true,
+    "preview": {
+      "quality": 85
+    }
+  },
+  "server": {
+    "externalDomain": "https://photo.lab.example.org"
+  },
+  "storageTemplate": {
+    "enabled": true
+  }
+}

@@ -1,0 +1,11 @@
+# Source this file from /etc/conf.d/networkmanager. The packaged service has
+# no start_pre hook. Preserve its rc_need/rc_after and any local hooks.
+start_pre() {
+    # Invalidate a previous receipt even if the generator binary is missing.
+    rm -f /run/ufi-router-hotspot-dns.receipt
+    if ! /usr/local/lib/ufi-router/hotspot-dns; then
+        eerror "Hotspot DNS generation failed; cold settings verification will refuse confirmation"
+    fi
+    # DNS-policy failure must not prevent NetworkManager/USB management startup.
+    return 0
+}
