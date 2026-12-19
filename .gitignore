@@ -62,6 +62,13 @@ recordings/
 !docs/images/vsmart-bench.jpg
 !docs/images/immich-upload.png
 !docs/images/immich-download.png
+!docs/images/immich-storage.png
+!docs/images/pihole-summary.png
+!docs/images/pihole-queries.png
+!docs/images/price-hdd-1.png
+!docs/images/price-hdd-2.png
+!docs/images/price-case-e10-e11.png
+!docs/images/price-case-e16.png
 
 # Local build products
 cache/

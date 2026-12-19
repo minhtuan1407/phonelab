@@ -17,13 +17,13 @@ class StartupOrderingTests(unittest.TestCase):
     def test_filters_precede_low_port_binding_and_boot_wait(self):
         self.check_boot()
 
-    def test_camera_port_failure_does_not_interrupt_existing_boot_services(self):
-        self.check_boot(camera_fails=True)
+    def test_vpn_rule_failure_does_not_interrupt_existing_boot_services(self):
+        self.check_boot(vpn_fails=True)
 
     def test_screen_guard_starts_only_after_the_debug_service(self):
         self.check_boot(screen=True)
 
-    def check_boot(self, camera_fails=False, screen=False):
+    def check_boot(self, vpn_fails=False, screen=False):
         source = Path(__file__).parents[1]/'android-startup.sh'
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp); commands = root/'bin'; commands.mkdir()
@@ -51,12 +51,11 @@ esac
                 guard = commands / 'screen-off.sh'
                 guard.write_text('#!/bin/sh\nexit 0\n')
                 guard.chmod(0o700)
-            if camera_fails:
-                private = root/'private'
-                private.mkdir()
-                camera_ports = private/'camera-ports.sh'
-                camera_ports.write_text('#!/bin/sh\nexit 1\n')
-                camera_ports.chmod(0o700)
+            private = root/'private'
+            private.mkdir()
+            vpn_hook = private/'algo-access.sh'
+            vpn_hook.write_text('#!/bin/sh\n' + common + f'exit {int(vpn_fails)}\n')
+            vpn_hook.chmod(0o700)
             script.write_text(source.read_text().replace('/proc/sys/net/ipv4/ip_unprivileged_port_start', shlex.quote(str(port))).replace('/data/adb/magisk/busybox', str(commands/'busybox')).replace('/data/adb/vsmart-server', str(root/'private')).replace('/data/vsmart-native/bin', str(commands)).replace('/system/bin/sh', '/bin/sh'))
             env = {**os.environ, 'PATH': str(commands)+':'+os.environ['PATH'],
                    'TEST_PORT': str(port), 'TEST_LOG': str(log), 'TEST_COUNT': str(counter)}
@@ -74,13 +73,15 @@ esac
             ipv4 = next(i for i, line in enumerate(events) if '/iptables -w 5 -I INPUT ' in line)
             ipv6 = next(i for i, line in enumerate(events) if '/ip6tables -w 5 -I INPUT ' in line)
             boot = next(i for i, line in enumerate(events) if 'getprop sys.boot_completed' in line)
-            self.assertLess(ipv4, boot)
-            self.assertLess(ipv6, boot)
+            vpn = [i for i, line in enumerate(events) if '/algo-access.sh' in line]
+            self.assertEqual(len(vpn), 1)
+            self.assertLess(max(ipv4, ipv6), vpn[0])
+            self.assertLess(vpn[0], boot)
             self.assertTrue(all('port=1024' in line for line in events if '/iptables ' in line or '/ip6tables ' in line))
             self.assertIn('port=0', events[boot])
             self.assertEqual(port.read_text(), '0\n')
-            if camera_fails:
-                self.assertTrue(any('Camera port repair failed' in line for line in events))
+            if vpn_fails:
+                self.assertTrue(any('VPN rule repair failed' in line for line in events))
                 self.assertTrue(any('start adbd' in line for line in events))
 
 
@@ -101,7 +102,7 @@ class FirewallGuardTests(unittest.TestCase):
             initial=json.loads(state.read_text())
             for item in [initial['v4'], initial['v6']]:
                 item['ssh22']=scenario!='legacyssh'
-                item['camera_ports']=[] if scenario=='legacycamera' else ['80','443','18080','18443']
+                item['web_ports']=[] if scenario=='legacyweb' else ['80','443','18080','18443']
             state.write_text(json.dumps(initial))
             iptables = r'''
 import json, os, pathlib, sys
@@ -118,15 +119,15 @@ if args[0]=='-C':
     else:
         present=item['hook'] if args[1]=='INPUT' else item['ssh22'] if args[2:]==['-p','tcp','--dport','22','-j','DROP'] else item['marker']
         if args[2:5]==['-p','tcp','--dport'] and args[5] in ('80','443','18080','18443'):
-            present=args[5] in item['camera_ports']
+            present=args[5] in item['web_ports']
         result=0 if item['chain'] and present else 1
 elif args[0]=='-N':
     if item['chain']:result=1
     else:item['chain']=True
-elif args[0]=='-F':item['marker']=False;item['ssh22']=False;item['camera_ports']=[];item['rules']=[]
+elif args[0]=='-F':item['marker']=False;item['ssh22']=False;item['web_ports']=[];item['rules']=[]
 elif args[0]=='-A':
     item['rules'].append(args[2:])
-    if args[2:5]==['-p','tcp','--dport'] and args[5] in ('80','443','18080','18443'):item['camera_ports'].append(args[5])
+    if args[2:5]==['-p','tcp','--dport'] and args[5] in ('80','443','18080','18443'):item['web_ports'].append(args[5])
     if args[2:]==['-p','udp','--dport','53','-j','DROP']:item['marker']=True
     if args[2:]==['-p','tcp','--dport','22','-j','DROP']:item['ssh22']=True
 elif args[0]=='-I':
@@ -204,13 +205,13 @@ sys.exit(77 if data['ticks']>=3 else 0)
                 added=[event for event in data['events'] if event[:2]==[family,'-A']]
                 self.assertEqual(added,[[family,'-A','VSMART_SERVER','-p','tcp','--dport','22','-j','DROP']])
 
-    def test_existing_policy_gains_camera_ports_without_flushing(self):
-        with self.environment('legacycamera') as (script,env,state,_):
+    def test_existing_policy_gains_web_ports_without_flushing(self):
+        with self.environment('legacyweb') as (script,env,state,_):
             self.run_guard(script,env)
             data=json.loads(state.read_text())
             self.assertFalse(any(event[1]=='-F' for event in data['events']))
             for family in ['v4','v6']:
-                self.assertEqual(data[family]['camera_ports'], ['80','443','18080','18443'])
+                self.assertEqual(data[family]['web_ports'], ['80','443','18080','18443'])
 
     def test_retries_after_a_transient_jump_insertion_failure(self):
         with self.environment('retry') as (script,env,state,_):

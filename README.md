@@ -1,12 +1,12 @@
-# A homelab built from a phone and a 4G dongle
+# A phone homelab with Immich on a Vsmart Active 3
 
-A Vsmart Active 3 runs Immich on two USB hard drives. A separate 4G dongle runs Alpine Linux as a pocket router. Each project works independently.
+A rooted Android phone runs Immich, Pi-hole and SSH. Two 500 GB USB hard drives give Immich **1 TB of storage**. The phone keeps the database and job queue on internal storage.
+
+[Installation](vsmart-active-3/INSTALL.md) · [Hardware and storage](vsmart-active-3/) · [Pi-hole dashboard](#pi-hole-dashboard) · [Pricing](vsmart-active-3/PRICING.md) · [Lessons learned](LEARNING.md)
 
 ## How it works
 
 ```text
-PHOTO SERVER
-
 At home   -- HTTPS ---------------------------+
                                               |
 Away      -- HTTPS --> OCI -- WireGuard ----->+
@@ -23,27 +23,19 @@ Away      -- HTTPS --> OCI -- WireGuard ----->+
                           Powered USB hub
                           /             \
                  WD Blue, 500 GB    WD Black, 500 GB
-
-POCKET ROUTER
-
-Wi-Fi client   --> UFI003 hotspot --> 4G modem --> Internet
-USB or Wi-Fi   --> Local firewall --> HTTPS dashboard
 ```
 
 **One address, two routes.** At home, Pi-hole gives the client the phone's local address. Photos travel directly between the client and the phone. Away from home, a proxy on Oracle Cloud Infrastructure (OCI) forwards requests through a WireGuard tunnel.
 
-**Two drives, one library.** The phone keeps the catalog and job queue on internal storage. The pool combines both drives into about **931.5 GiB**. Each file lives on one drive. Keep a separate backup because one hub failure can disconnect both drives.
+**Two drives, one library.** Mergerfs combines the two media directories. Each file lives on one drive. Keep a separate backup because one hub failure can disconnect both drives.
 
-**Independent router.** The dongle shares its cellular connection over Wi-Fi. You can open its dashboard over USB or Wi-Fi even when cellular data is down.
+**Startup checks.** The [startup controller](vsmart-active-3/services/native/immich343-boot.sh) mounts both drives read-only first. The [storage checker](vsmart-active-3/services/native/immich343-check.py) compares the catalog with both disks before the controller enables writes.
 
-## Explore the projects
+## Build and operate the server
+
+[How we installed SSH, Pi-hole and Immich](vsmart-active-3/INSTALL.md) follows the ARM64 build from the workstation to the phone. It covers PostgreSQL, Valkey, the two drives, HTTPS and automatic startup.
 
 [Read the field notes](LEARNING.md) for the hub connection order, battery connector symptoms and drive checks before Immich starts.
-
-| Project | What it does | Where to start |
-| --- | --- | --- |
-| [Vsmart Active 3](vsmart-active-3/) | Serves Immich, answers local DNS requests and checks both drives before startup. | [Startup controller](vsmart-active-3/services/native/immich343-boot.sh) · [Storage checks](vsmart-active-3/services/native/immich343-check.py) |
-| [USB 4G dongle](usb-4g-dongle/) | Shares a cellular connection and provides a local HTTPS dashboard on a UFI003 board. | [Router service](usb-4g-dongle/router/cmd/routerd/) · [Dashboard](usb-4g-dongle/router/web/) |
 
 ## The photo server in use
 
@@ -52,6 +44,18 @@ USB or Wi-Fi   --> Local firewall --> HTTPS dashboard
 | Temporary bench setup | Immich on an iPhone |
 | :---: | :---: |
 | <img src="docs/images/vsmart-bench.jpg" height="396" alt="The phone, two drives and powered hub together on the bench"> | <img src="docs/images/immich-upload.png" height="396" alt="Immich showing a 918 MiB upload at 11 percent and 11 MB per second"> |
+
+### One terabyte in Immich
+
+The two drive labels add up to 1 TB in decimal units. Immich reports the combined capacity in binary units. At the time of this screenshot, it showed **165.2 GiB used out of 931.5 GiB**.
+
+<img src="docs/images/immich-storage.png" width="540" alt="Immich account panel showing 165.2 GiB of 931.5 GiB used">
+
+The account panel is an AI-edited excerpt. It keeps the account details and storage reading and omits the server address and photo grid.
+
+### Storage cost
+
+We paid **356,582 VND** for the two 500 GB hard drives and their two USB enclosures after discounts and credits. This excludes the phone, hub and charger. See [the four prices and edited order images](vsmart-active-3/PRICING.md).
 
 ### Power consumption
 
@@ -70,12 +74,24 @@ Each screenshot shows one moment in a transfer. Neither establishes a sustained 
 
 AI edits hide the drive labels, filenames, private thumbnail and server address. The table uses the readings from the original screenshots.
 
+## Pi-hole dashboard
+
+Pi-hole runs on the same phone. It answers DNS requests from home devices and gives Immich clients a direct route to the server.
+
+![Pi-hole dashboard with 24,951 queries, 14,386 blocked, 57.7 percent blocked and 705,919 domains on lists](docs/images/pihole-summary.png)
+
+Pi-hole blocked **14,386 of 24,951 DNS queries** from 11 active clients. The 57.7% figure counts queries. One device can ask for the same domain many times.
+
+![Pi-hole chart of total queries over a day, with repeated peaks in blocked requests](docs/images/pihole-queries.png)
+
+Both images come from the live dashboard. They show totals and time intervals only. See [how we installed Pi-hole and configured home DNS](vsmart-active-3/INSTALL.md#3-install-pi-hole-and-configure-home-dns).
+
 ## What you can use
 
-The repository contains source code, example settings and offline tests. Lab hostnames, DNS resolvers, network addresses, hardware identifiers and accounts are examples. Supply your own private settings before deployment.
+The repository contains source code, example settings and offline tests. The configuration files use example hostnames, DNS resolvers, network addresses, hardware identifiers and accounts. Supply your own private settings before deployment.
 
-1. Read the guide for your board.
+1. Check the [phone requirements](vsmart-active-3/INSTALL.md#1-prepare-android-and-the-private-working-directory).
 2. Run the [offline checks](docs/offline-tests.md) on a Linux workstation.
 3. Review the [private configuration requirements](SECURITY.md) before adapting any service.
 
-The phone scripts depend on a specific Android kernel. The router scripts depend on a specific partition layout. Running them unchanged on other hardware can interrupt service or erase data.
+The scripts depend on a specific Android kernel and two known drives. Running them unchanged on other hardware can interrupt service or cause data loss.

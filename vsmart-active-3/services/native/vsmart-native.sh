@@ -14,19 +14,8 @@ log=$R/logs/boot.log
 mkdir -p "$R/logs"
 say() { echo "$(date '+%F %T') $*" >> "$log"; }
 
-# These two Magisk entries have their own nonblocking locks. Run them here as
-# well for safe mode. The bridge stays idle until the camera receives a request.
-camera_helpers() {
-    for hook in /data/adb/service.d/26-vsmart-camera-thermal.sh /data/adb/service.d/27-vsmart-camera-access.sh; do
-        if [ -x "$hook" ]; then sh "$hook"; fi
-    done
-    if ! pidof net.homelab.vsmartcamera >/dev/null; then
-        am start-foreground-service --user 0 -n net.homelab.vsmartcamera/.MainService
-    fi
-}
-
 # Android can stop associating during a low-power boot. Only consider a
-# retry if the interface stays down through all six service starts.
+# retry if the interface stays down through all service starts.
 wifi_down() {
     [ -r /sys/class/net/wlan0/operstate ] &&
         read -r link_state < /sys/class/net/wlan0/operstate &&
@@ -61,27 +50,14 @@ launch() {
     say "starting native services after power check"
     retry=0
     if grep -q ' released ' "$R/run/boot-power.state" && wifi_detached; then retry=1; fi
-    web=camera
-    history=admin-history
-    if [ -f "$R/config/camera-paused" ]; then
-        # Photo HTTPS shares the camera listener. Keep it without starting
-        # the capture bridge, camera site, device login or history worker.
-        web=camera-photo
-        history=
-    fi
-    if current; then
-        # The 3.4.3 release owns its database, queue, proxy and both disks.
-        # Never fall back to the legacy camera or HDD watcher on this phone.
+    if current || [ -f "$R/config/immich-paused" ]; then
+        # The dedicated release owns its database, queue, proxy and both disks.
         set -- pihole admin-sshd
-    elif [ -f "$R/config/immich-paused" ]; then
-        set -- pihole admin-sshd
-        if [ "$web" = camera ]; then set -- "$@" camera admin-history; fi
     else
-        set -- valkey postgres pihole "$web" admin-sshd $history
+        set -- valkey postgres pihole admin-sshd
     fi
     for s in "$@"; do
         $G wait || return 1
-        if [ "$s" = camera ]; then camera_helpers; fi
         $S start "$s" || return 1
         sleep 10 || return 1
         $S status "$s" | grep -q ' running' || return 1

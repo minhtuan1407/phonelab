@@ -64,9 +64,9 @@ vsmart_repair_family() {
     vsmart_attach_family "$1"
 }
 
-vsmart_camera_ports() {
-    if [ -x "$vsmart_state/camera-ports.sh" ]; then
-        /system/bin/sh "$vsmart_state/camera-ports.sh"
+vsmart_vpn_rules() {
+    if [ -x "$vsmart_state/algo-access.sh" ]; then
+        /system/bin/sh "$vsmart_state/algo-access.sh"
     fi
 }
 
@@ -85,7 +85,7 @@ case "$vsmart_mode" in
                     log -t VsmartServer 'Firewall guard repair failed; will retry' || true
                 fi
             done
-            vsmart_camera_ports || log -t VsmartServer "Camera port repair failed"
+            vsmart_vpn_rules || log -t VsmartServer "VPN rule repair failed"
             sleep 15
         done
         ;;
@@ -93,7 +93,7 @@ case "$vsmart_mode" in
         for vsmart_family in iptables ip6tables; do
             vsmart_repair_family "$vsmart_family"
         done
-        vsmart_camera_ports
+        vsmart_vpn_rules
         exit 0 ;;
     boot|apply) ;;
     *) exit 2 ;;
@@ -103,7 +103,7 @@ for vsmart_family in iptables ip6tables; do
     vsmart_configure_family "$vsmart_family"
     vsmart_attach_family "$vsmart_family"
 done
-vsmart_camera_ports || log -t VsmartServer 'Camera port repair failed; guard will retry' || true
+vsmart_vpn_rules || log -t VsmartServer 'VPN rule repair failed; guard will retry' || true
 
 # Keep later Android INPUT resets from permanently removing the policy.
 if [ "$vsmart_mode" = boot ]; then

@@ -4,6 +4,8 @@ This project uses a rooted Vsmart Active 3 (V530A, Android device name `coconut`
 
 The reference installation uses Android 10, Magisk, a powered USB-C hub and two 500 GB laptop drives. Check the kernel interfaces and power supply on your device before you adapt any scripts.
 
+Start with [how we installed the services](INSTALL.md) for the build commands, private setup and boot sequence. See [storage pricing](PRICING.md) for the four purchases.
+
 Read the [connection order and recovery notes](../LEARNING.md) before connecting the drives. The [power measurements](../LEARNING.md#power-consumption) separate phone input from the two drives' power requirements.
 
 ## Where the data goes
@@ -26,6 +28,8 @@ Black/Immich/ -----+               |-- upload/          incoming originals
 ```
 
 The mergerfs create policy selects the eligible disk with the most free space. A file stays on one disk. Earlier files can remain on the other disk. The pool does not rebalance files automatically.
+
+The [Immich storage panel](../README.md#one-terabyte-in-immich) shows the two drives as one 931.5 GiB library.
 
 A database backup preserves information such as album membership. It cannot replace a missing photo or video. Keep copies of the originals and database on separate storage.
 
@@ -53,6 +57,5 @@ The phone runs the Immich API, workers, catalog and queue. The [example settings
 | NTFS identity, original paths and queue files | [Boot checks](services/native/immich343-check.py) |
 | Local DNS | [Pi-hole service definition](services/native/specs/pihole.conf) |
 | Device-specific screen and disk policies | [Screen policy](services/screen-off/ScreenPolicy.java) · [Disk policy](services/usb-reconnect/DiskPolicy.java) |
-| Separate optional camera | [Camera project](camera/) |
 
 The public tree includes launch scripts and tests. It omits the Android boot image, installed Linux roots, compiled Immich build, database, private network configuration and drive enrollment files. The [offline checks](../docs/offline-tests.md) do not need them.

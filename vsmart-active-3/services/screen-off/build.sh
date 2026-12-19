@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 src=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
-cache="$src/../../cache/camera-build"
+cache="$src/../../cache/android-build"
 JAVA_HOME=${JAVA_HOME:-"$cache/jdk"}
 export JAVA_HOME
 PATH="$JAVA_HOME/bin:$PATH"

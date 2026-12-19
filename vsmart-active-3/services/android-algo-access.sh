@@ -19,11 +19,6 @@ ensure filter -A "$chain" -j DROP
 ensure filter -I "$chain" -s "$peers" -p tcp --dport 22 -j RETURN
 # A goto lets a permitted packet return to Android's remaining INPUT rules.
 ensure filter -I VSMART_SERVER -i tun+ -d "$address" -m conntrack --ctdir ORIGINAL -g "$chain"
-# Only the camera uses this phone's VPN port 443.
-if [ ! -f /data/vsmart-native/config/camera-paused ]; then
-    ensure filter -I "$chain" -s "$peers" -p tcp --dport 18443 -m conntrack --ctorigdstport 443 -j RETURN
-    ensure nat -A PREROUTING -i tun+ -s "$peers" -d "$address" -p tcp --dport 443 -j REDIRECT --to-ports 18443
-fi
 
 iface=$(ip -o -4 addr show | awk -v ip="$address" '$2 ~ /^tun[0-9]+$/ && $4 == ip {print $2; exit}')
 if [ -n "$iface" ]; then

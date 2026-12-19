@@ -1,5 +1,0 @@
-#!/bin/sh
-set -eu
-# Called only through the fixed privileged OpenRC service. No submitted arguments.
-sleep 3
-exec /sbin/reboot

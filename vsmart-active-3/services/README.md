@@ -1,5 +1,7 @@
 # Vsmart services
 
+The [installation guide](../INSTALL.md) explains how we prepared the Linux filesystems, restored the catalog and connected the services.
+
 Start with the [native launcher](native/vsmart-native.sh) and the [Immich 3.4.3 startup sequence](native/immich343-boot.sh). The scripts assume an existing, provisioned device. They use Android-specific paths and root permissions.
 
 ## Which deployment to read
@@ -24,7 +26,7 @@ The native base is `/data/vsmart-native`. The release directory in this example 
 - Adapt the example DNS entry, WireGuard addresses, routing checks and firewall rules together. Keep the database and queue on loopback.
 - Review the Caddy configuration independently. The runtime expects its lowercase SHA-256 digest in `private/direct05.sha256`, owned by root with mode `0600`.
 - Enroll each drive separately. The runtime reads `private/Blue.ntfs`, `private/Black.ntfs` and the corresponding `*.pool.sha256` files. It also checks drive geometry, model, member markers and application directories.
-- Review the autostart conditions and hold files in the controller. Its device-specific checks assume the optional camera is paused.
+- Review the autostart conditions and hold files in the controller. Keep older service launchers paused.
 
 Keep the enrollment files outside Git. Never copy example identifiers to a disk to make a check pass. A missing original, duplicate path or unexpected file size requires investigation.
 

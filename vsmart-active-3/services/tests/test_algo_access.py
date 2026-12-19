@@ -9,12 +9,9 @@ HOOK = Path(__file__).resolve().parents[1] / "android-algo-access.sh"
 
 
 class AlgoRecoveryTests(unittest.TestCase):
-    def test_paused_camera_does_not_reopen_vpn_https(self):
+    def test_vpn_helper_never_publishes_web_ports(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            hooks = root / "algo"
-            marker = root / "paused"
-            hooks.write_text(HOOK.read_text().replace("/data/vsmart-native/config/camera-paused", str(marker)))
             for command, body in {
                 "iptables": 'case " $* " in *" -C "*) exit 1;; esac\necho "$*" >> "$EVENTS"',
                 "ip": 'echo "37: tun0 inet 10.77.0.12/32 scope global"',
@@ -24,24 +21,16 @@ class AlgoRecoveryTests(unittest.TestCase):
                 stub.chmod(0o700)
             log = root / "events"
             env = dict(os.environ, PATH=str(root) + ":" + os.environ["PATH"], EVENTS=str(log))
-            for paused in (True, False):
-                if paused:
-                    marker.touch()
-                else:
-                    marker.unlink()
-                log.write_text("")
-                subprocess.run(["sh", hooks], env=env, check=True)
-                rules = log.read_text()
-                self.assertIn("-i tun+ -d 10.77.0.12/32", rules)
-                self.assertNotIn("-d 10.77.0.9/32", rules)
-                self.assertIn("--dport 22 -j RETURN", rules)
-                # The current Immich boot helper adds these after its disk
-                # checks, restricted to both tunnel addresses and interface.
-                self.assertNotIn("--dport 2283 ", rules)
-                self.assertNotIn("--dport 2284 ", rules)
-                self.assertIn("-A VSMART_ALGO -j DROP", rules)
-                self.assertEqual("--dport 18443 " in rules, not paused)
-                self.assertEqual("--dport 443 -j REDIRECT" in rules, not paused)
+            subprocess.run(["sh", HOOK], env=env, check=True)
+            rules = log.read_text()
+            self.assertIn("-i tun+ -d 10.77.0.12/32", rules)
+            self.assertNotIn("-d 10.77.0.9/32", rules)
+            self.assertIn("--dport 22 -j RETURN", rules)
+            self.assertIn("-A VSMART_ALGO -j DROP", rules)
+            # Only Immich can open its web ports after the disk checks.
+            for port in (443, 18443, 2283, 2284):
+                self.assertNotIn(f"--dport {port} ", rules)
+            self.assertNotIn("REDIRECT", rules)
 
     def test_restore_only_the_missing_android_split_route(self):
         with tempfile.TemporaryDirectory() as directory:

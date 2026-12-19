@@ -279,8 +279,7 @@ esac""")
     mv available attached ;;
  *) exit 2 ;;
 esac""")
-        self.exe("pidof", "exit 0")
-        self.exe("am", "exit 0")
+        self.exe("am", "echo unexpected-app >> events; exit 1")
         self.put("scenario", """if [ "$1" = 10 ] && [ -f radio-change ];then . ./radio-change; fi
 if [ "$1" = 30 ] && [ -f checking ];then
     exit 88
@@ -309,18 +308,18 @@ fi""")
         result = self.run_script("hooks/30-vsmart-native.sh", ok=False)
         self.assertTrue((self.d / "checking").exists(), result.stderr)
 
-    def test_camera_pause_keeps_local_photos_dns_and_storage_on_boot(self):
+    def test_photo_services_start_without_a_separate_web_process(self):
         (self.d / "config").mkdir(exist_ok=True)
-        self.put("config/camera-paused", "")
         self.native(disk=True)
         starts = [e.split()[-1] for e in self.events() if " start " in e]
-        self.assertEqual(starts, ["valkey", "postgres", "pihole", "camera-photo", "admin-sshd", "immich"])
+        self.assertNotIn("unexpected-app", self.events())
+        self.assertEqual(starts, ["valkey", "postgres", "pihole", "admin-sshd", "immich"])
         self.gate("is-ready")
         self.assertFalse(self.events("probe"))
 
-    def test_both_pauses_start_only_dns_and_ssh_even_with_a_disk(self):
+    def test_pause_starts_only_dns_and_ssh_even_with_a_disk(self):
         (self.d / "config").mkdir(exist_ok=True)
-        for flag in ["camera-paused", "immich-paused", "hdd-pool"]:
+        for flag in ["immich-paused", "hdd-pool"]:
             self.put("config/" + flag, "")
         self.native(disk=True, mounted=False)
         starts = [e.split()[-1] for e in self.events() if " start " in e]
@@ -335,7 +334,7 @@ fi""")
         (self.d / "config").mkdir()
         self.put(release + "/.live-343", "live")
         self.put(release + "/private/autostart", "enrolled")
-        for flag in ("immich-paused", "camera-paused", "hdd-maintenance"):
+        for flag in ("immich-paused", "hdd-maintenance"):
             self.put("config/" + flag, "")
         self.exe("immich343-boot.sh", '''
 grep -q ' ready ' run/boot-power.state || exit 1
@@ -347,7 +346,7 @@ echo "new-immich $1" >> events
         self.assertEqual(self.events()[-1], "new-immich boot")
         self.assertFalse(self.events("mount disk"))
 
-    def test_current_install_never_falls_back_to_retired_camera_or_database(self):
+    def test_current_install_never_falls_back_to_retired_services(self):
         (self.d / "immich343-20261218").mkdir()
         self.put("immich343-20261218/.live-343", "live")
         (self.d / "config").mkdir()
@@ -375,9 +374,9 @@ exec "$@" """)
         self.native()
         launches = [e.split() for e in self.events() if " start " in e]
         self.assertEqual([e[-1] for e in launches],
-                         ["valkey", "postgres", "pihole", "camera", "admin-sshd", "admin-history"])
+                         ["valkey", "postgres", "pihole", "admin-sshd"])
         self.assertGreaterEqual(int(launches[0][0]), 404)
-        self.assertEqual(len({e[0] for e in launches}), 6)
+        self.assertEqual(len({e[0] for e in launches}), len(launches))
         self.gate("is-ready")
 
     def radio(self, link="down", wifi=1, airplane=0, address=""):
@@ -400,7 +399,7 @@ else echo 1 >wifi_on; fi""")
         self.native()
         off, on = [e.split() for e in self.events() if " wifi " in e]
         self.assertEqual([off[2], on[2]], ["disable", "enable"])
-        self.assertGreater(int(off[0]), int(self.events("start admin-history")[0].split()[0]))
+        self.assertGreater(int(off[0]), int(self.events("start admin-sshd")[0].split()[0]))
         self.assertEqual(int(on[0]) - int(off[0]), 3)
         self.assertEqual((self.d / "wifi_on").read_text().strip(), "1")
 
@@ -429,7 +428,7 @@ else echo 1 >wifi_on; fi""")
 
     def test_wifi_link_present_during_startup_cancels_retry(self):
         self.radio()
-        self.put("radio-change", """if [ -f run/postgres ] && [ ! -f run/camera ];then
+        self.put("radio-change", """if [ -f run/postgres ] && [ ! -f run/pihole ];then
   echo up >wifi-link
 else echo down >wifi-link;fi""")
         self.native()
@@ -505,7 +504,7 @@ else echo down >wifi-link;fi""")
     def test_auto_mount_enrolled_volume_after_core_services(self):
         self.native(disk=True, mounted=False)
         self.assertEqual(len(self.events("mount disk")), 1)
-        self.assertLess(self.events().index(self.events("start admin-history")[0]),
+        self.assertLess(self.events().index(self.events("start admin-sshd")[0]),
                         self.events().index(self.events("mount disk")[0]))
         self.assertEqual(len(self.events("start immich")), 1)
 

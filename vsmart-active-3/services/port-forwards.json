@@ -1,7 +1,5 @@
 [
   {"protocol": "tcp", "hostPort": 22, "guestPort": 22},
-  {"protocol": "tcp", "hostPort": 18080, "guestPort": 18080},
-  {"protocol": "tcp", "hostPort": 18443, "guestPort": 18443},
   {"protocol": "tcp", "hostPort": 2283, "guestPort": 2283},
   {"protocol": "tcp", "hostPort": 8080, "guestPort": 8080},
   {"protocol": "tcp", "hostPort": 53, "guestPort": 1053},

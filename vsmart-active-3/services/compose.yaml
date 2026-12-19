@@ -46,7 +46,7 @@ services:
     environment:
       TZ: Asia/Ho_Chi_Minh
       WEBPASSWORD_FILE: pihole_webpasswd
-      FTL_CMD: 'no-daemon -- --local=/camera.lab.example.org/ --local=/photo-lan.lab.example.org/ --local=/photo.lab.example.org/ --host-record=photo.lab.example.org,192.168.50.55,60'
+      FTL_CMD: 'no-daemon -- --local=/photo-lan.lab.example.org/ --local=/photo.lab.example.org/ --host-record=photo.lab.example.org,192.168.50.55,60'
       FTLCONF_dns_listeningMode: ALL
       FTLCONF_dns_upstreams: 192.0.2.53;192.0.2.54
       FTLCONF_ntp_sync_active: 'false'

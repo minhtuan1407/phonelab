@@ -1,5 +1,0 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="net.homelab.vsmartcamera.check">
-  <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="29"/>
-  <application android:label="Home camera model check" android:allowBackup="false"/>
-  <instrumentation android:name="net.homelab.vsmartcamera.check.DetectorProof" android:targetPackage="net.homelab.vsmartcamera" android:label="Local person detector check"/>
-</manifest>

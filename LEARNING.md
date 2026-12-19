@@ -77,6 +77,14 @@ After the owner reseated the battery cable connector and reassembled the phone, 
 
 Use a hard, nonflammable surface with airflow. The cardboard in the [bench photo](docs/images/vsmart-bench.jpg) was temporary. Stop using and charging the phone if the battery swells, leaks, smells unusual or gets unusually hot. See [Fire and Rescue NSW charging guidance](https://www.fire.nsw.gov.au/fire-safety/home-fire-safety/topics/shop-charge-and-recycle-safely) and [U.S. Fire Administration battery guidance](https://www.usfa.fema.gov/prevention/home-fires/prevent-fires/batteries/).
 
+## How we installed the services
+
+The workstation built the ARM64 release. The phone runs Dropbear for SSH, Pi-hole for DNS and Immich for photos. Each service has a Linux filesystem and shares the Android kernel. The workstation can disconnect after installation.
+
+We kept PostgreSQL and Valkey on the phone. Immich waits for both USB drives. SSH and Pi-hole can start independently, so we can inspect a failed startup before Immich opens the library.
+
+See the [installation guide](vsmart-active-3/INSTALL.md) for the build commands, the first restore and the Magisk hooks. The [storage costs](vsmart-active-3/PRICING.md) cover both disks and both enclosures.
+
 ## Know when the server is ready
 
 | Stage | What happens |
