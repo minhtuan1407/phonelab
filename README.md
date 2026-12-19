@@ -31,6 +31,8 @@ Away      -- HTTPS --> OCI -- WireGuard ----->+
 
 **Startup checks.** The [startup controller](vsmart-active-3/services/native/immich343-boot.sh) mounts both drives read-only first. The [storage checker](vsmart-active-3/services/native/immich343-check.py) compares the catalog with both disks before the controller enables writes.
 
+**After a USB disconnect.** Android can find the drives again while Immich still uses the old mounts. The [USB monitor](vsmart-active-3/USB-RECOVERY.md) pauses access and waits for five stable minutes. It checks both disks before reopening the library.
+
 ## Build and operate the server
 
 Clone phonelab on your Linux workstation.

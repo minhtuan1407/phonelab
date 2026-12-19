@@ -196,6 +196,8 @@ Only arm `R/private/autostart` after private validation. This root-owned file ha
 
 Avoid `svc.sh start immich`, which selects the older service. Preserve `run/boot-incomplete` after a failure and investigate the recorded stage before retrying.
 
+To monitor the disks after startup, follow [USB recovery](USB-RECOVERY.md#enable-or-pause-recovery). The optional helper requires two reviewed Caddy profiles and a private digest file. The live digest must match `R/private/direct05.sha256`. Configure the maintenance profile to close both client routes before you enable the monitor.
+
 ## 9. Check the result
 
 From a privileged **Android shell**, use the status commands below. The Alpine SSH shell has a different filesystem view.

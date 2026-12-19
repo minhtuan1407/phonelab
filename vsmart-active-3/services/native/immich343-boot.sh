@@ -29,9 +29,19 @@ case "${1:-}" in
         elif [ "$(cat "$switch")" = "$boot" ]; then echo 'armed for the next boot'
         else echo enabled; fi
         if [ -f "$state" ]; then cat "$state"; fi
-        if [ -d "$ticket" ]; then echo 'Startup incomplete. If stalled, review before retry.'; fi
+        if [ -f run/immich-reconnect.state ]; then
+            read -r last mode detail <run/immich-reconnect.state
+            if [ "$last" = "$boot" ]; then
+                echo "USB recovery $mode $detail"
+                if [ "$mode" = watching ] && { [ ! -f run/immich-reconnect.lock ] ||
+                    "$B" flock -n 8 8<run/immich-reconnect.lock; }; then
+                    echo "USB monitor not running. Review the last receipt."
+                fi
+            fi
+        fi
+        if [ -d "$ticket" ]; then echo 'Startup or recovery incomplete. Review before retry.'; fi
         exit 0 ;;
-    boot) ;;
+    boot|watch) action=$1 ;;
     *) exit 64 ;;
 esac
 [ -f "$switch" ] || exit 0
@@ -52,27 +62,6 @@ allowed() {
     [ -f "$switch" ] && [ "$(cat "$switch")" = "$installed" ]
 }
 allowed || exit 69
-# Concurrent hooks must never start two stacks, including the flex fallback.
-if ! mkdir "$attempt" 2>/dev/null; then
-    [ -d "$attempt" ] || exit 70
-    exit 0
-fi
-stage=precheck
-record() {
-    printf '%s %s %s\n' "$boot" "$1" "$stage" >"$attempt/next"
-    mv -f "$attempt/next" "$state"
-    printf '%s %s %s\n' "$boot" "$1" "$stage" >>logs/boot.log
-}
-finish() {
-    code=$?
-    trap - EXIT HUP INT TERM
-    if [ "$code" != 0 ]; then record review; fi
-    exit "$code"
-}
-trap finish EXIT
-trap 'exit 1' HUP INT TERM
-[ ! -e "$ticket" ] && [ ! -e "run/manual-$boot" ] || exit 71
-
 power() {
     sh "$G" is-ready && sh "$G" power &&
         [ "$(cat /sys/class/dual_role_usb/dual-role-type_c_port0/data_role)" = host ]
@@ -97,6 +86,37 @@ attached() {
     [ "$count" = 2 ]
 }
 ready() { allowed && power && network && attached; }
+
+if [ "$action" = watch ]; then
+    test -f private/reconnect.sha256
+    test ! -e "$ticket" && test "$(cat "$state")" = "$boot online complete" || exit 71
+    . "$V/bin/immich343-runtime.sh"
+    . "$V/bin/immich343-reconnect.sh"
+    identify
+    watch_online
+    exit 0
+fi
+
+# Concurrent hooks must never start two stacks, including the flex fallback.
+if ! mkdir "$attempt" 2>/dev/null; then
+    [ -d "$attempt" ] || exit 70
+    exit 0
+fi
+stage=precheck
+record() {
+    printf '%s %s %s\n' "$boot" "$1" "$stage" >"$attempt/next"
+    mv -f "$attempt/next" "$state"
+    printf '%s %s %s\n' "$boot" "$1" "$stage" >>logs/boot.log
+}
+finish() {
+    code=$?
+    trap - EXIT HUP INT TERM
+    if [ "$code" != 0 ]; then record review; fi
+    exit "$code"
+}
+trap finish EXIT
+trap 'exit 1' HUP INT TERM
+[ ! -e "$ticket" ] && [ ! -e "run/manual-$boot" ] || exit 71
 
 # If USB or Wi-Fi comes back late, require another continuous 30 seconds.
 # Do not probe either disk while waiting. One line per state transition.
@@ -160,3 +180,8 @@ stage=complete
 mv "$ticket" "$attempt/complete"
 "$B" sync "$attempt" "$R/run"
 record online
+trap - EXIT HUP INT TERM
+if [ -f private/reconnect.sha256 ]; then
+    . "$V/bin/immich343-reconnect.sh"
+    watch_online
+fi

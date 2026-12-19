@@ -72,6 +72,7 @@ event() {
     if test -e "fault-$1"; then return 91; fi
     if test -e "dip-$1"; then touch bad-power; fi
 }
+identify() { event identify; }
 preflight() { event preflight; }
 protect() { event protect "$1"; }
 audit_ro() { event audit "$1"; }
@@ -111,7 +112,7 @@ publish() { event https; }
 
     def boot(self, action="boot", ok=True):
         self.assertTrue(self.script.is_file(), "no boot controller for the current Immich release")
-        cmd = ["/bin/sh", str(self.script), action]
+        cmd = [os.environ.get("TEST_ANDROID_SHELL", "/bin/sh"), str(self.script), action]
         result = subprocess.run(cmd, cwd=self.r, env=self.env,
                                 capture_output=True, text=True, timeout=5)
         self.assertEqual(result.returncode == 0, ok, result.stderr + result.stdout)
@@ -140,6 +141,34 @@ publish() { event https; }
         self.boot()
         self.assertIn("disabled", self.boot("status"))
         self.assertEqual(self.events(), [])
+
+    def test_opted_in_monitor_starts_after_publish_and_can_attach_without_restarting(self):
+        self.write("private/reconnect.sha256", "operator approved")
+        self.cmd("immich343-reconnect.sh", 'watch_online(){ event watch; }')
+        self.boot()
+        self.assertEqual(self.events()[-2:], ["https", "watch"])
+        self.boot("watch")
+        self.assertEqual(self.events().count("app"), 1)
+        self.assertEqual(self.events().count("watch"), 2)
+        self.write(".boot-paused", "")
+        self.boot("watch", ok=False)
+        self.assertEqual(self.events().count("watch"), 2)
+
+    def test_no_monitor_on_failed_boot(self):
+        self.write("private/reconnect.sha256", "operator approved")
+        self.cmd("immich343-reconnect.sh", 'watch_online(){ event watch; }')
+        self.write("fault-https", "")
+        self.boot(ok=False)
+        self.boot("watch", ok=False)
+        self.assertNotIn("watch", self.events())
+
+    def test_status_does_not_claim_an_exited_watcher_is_live(self):
+        self.write("private/reconnect.sha256", "enabled")
+        self.write("run/immich-reconnect.state", f"{BOOT} watching old")
+        self.write("run/immich-reconnect.lock", "")
+        self.assertIn("monitor not running", self.boot("status"))
+        self.write("run/immich-reconnect.state", f"{BOOT} review catalog")
+        self.assertIn("review catalog", self.boot("status"))
 
     def test_operator_controls_and_legacy_holds_cannot_be_bypassed(self):
         for f in (".no-uploads", ".no-public", ".boot-paused"):

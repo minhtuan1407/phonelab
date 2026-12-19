@@ -96,6 +96,12 @@ See the [installation guide](vsmart-active-3/INSTALL.md) for the build commands,
 
 In the successful hub transfer, the controller recorded `online complete` **6 minutes 52 seconds** after its wait began. Android was already running. A failed disk check can keep Immich offline indefinitely. Pi-hole or SSH can work before the photo library is ready.
 
+## A ping can succeed while the disks are offline
+
+One day, both drives came back under new device names while Android kept running. The app could answer a ping, but it still tried to use the old mounts. A boot script alone could never see this happen.
+
+We restored the pair under supervision. Then we added a [USB monitor](vsmart-active-3/USB-RECOVERY.md) that watches the identity of each device. It can rebuild the pool after both drives return and pass their checks. A busy mount or failed check stops recovery for review. We tested disconnects with simulated disks to protect the only copy of some originals.
+
 The CPU limit controls frequency. It cannot guarantee a power draw or help a phone that resets before Android starts.
 
 ## Protect the library when a drive stalls

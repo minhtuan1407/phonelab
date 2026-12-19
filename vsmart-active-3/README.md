@@ -43,6 +43,8 @@ A database backup preserves information such as album membership. It cannot repl
 
 The startup time varies. A missing disk, an unexpected volume, a failed check or an interrupted previous startup can keep Immich offline. Inspect the cause before clearing a hold. The controller does not repair a damaged disk.
 
+If a drive reconnects while Android is running, see [USB recovery](USB-RECOVERY.md). Check the separate monitor status before you act on an old startup record.
+
 ## One hostname, two routes
 
 The example name is `photo.lab.example.org`. On the home network, Pi-hole points it to the phone at `192.168.50.55`. The public route uses a reverse proxy and a private WireGuard tunnel. Both routes need a certificate for the same hostname. Clients that use a public resolver can take the public route even at home.
