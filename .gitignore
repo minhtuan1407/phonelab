@@ -61,6 +61,7 @@ recordings/
 !docs/images/vsmart-immich.png
 !docs/images/vsmart-bench.jpg
 !docs/images/immich-upload.png
+!docs/images/immich-download.png
 
 # Local build products
 cache/

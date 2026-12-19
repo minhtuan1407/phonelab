@@ -38,6 +38,8 @@ USB or Wi-Fi   --> Local firewall --> HTTPS dashboard
 
 ## Explore the projects
 
+[Read the field notes](LEARNING.md) for the hub connection order, battery connector symptoms and drive checks before Immich starts.
+
 | Project | What it does | Where to start |
 | --- | --- | --- |
 | [Vsmart Active 3](vsmart-active-3/) | Serves Immich, answers local DNS requests and checks both drives before startup. | [Startup controller](vsmart-active-3/services/native/immich343-boot.sh) · [Storage checks](vsmart-active-3/services/native/immich343-check.py) |
@@ -51,7 +53,18 @@ USB or Wi-Fi   --> Local firewall --> HTTPS dashboard
 | :---: | :---: |
 | <img src="docs/images/vsmart-bench.jpg" height="396" alt="The phone, two drives and powered hub together on the bench"> | <img src="docs/images/immich-upload.png" height="396" alt="Immich showing a 918 MiB upload at 11 percent and 11 MB per second"> |
 
-The app showed **11 MB/s** at one point during a **918 MiB** upload. Speed varies during a transfer. AI edits cover the drive labels in the first photo and the filename and thumbnail in the screenshot.
+### Transfer speeds
+
+![Browser showing a download in progress at 3.5 MB/s with 126 MB of 918 MB received](docs/images/immich-download.png)
+
+| Direction | Displayed speed | Progress at capture |
+| --- | ---: | --- |
+| iPhone to Immich | 11 MB/s | 11% of 918 MiB |
+| Immich to browser | 3.5 MB/s (28 Mbit/s) | 126 MB of 918 MB |
+
+Each screenshot shows one moment in a transfer. Neither establishes a sustained rate or a speed limit. See [how to compare transfer speeds](LEARNING.md#read-transfer-speeds).
+
+AI edits hide the drive labels, filenames, private thumbnail and server address. The table uses the readings from the original screenshots.
 
 ## What you can use
 

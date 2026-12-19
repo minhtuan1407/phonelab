@@ -1,0 +1,65 @@
+# What we learned running Immich on a Vsmart Active 3
+
+This phone has one USB-C port. It must receive power and act as the USB host for two hard drives at the same time. We saw the phone charge while both drives were invisible to Android.
+
+## Connect the hub, then power, then the drives
+
+This is the owner's preferred order for the Vsmart and the Baseus 6-in-1 hub. Start with the drives disconnected and the phone able to run on its battery. If the server is already running, leave the cables in place.
+
+```text
+1   Empty hub  -- HOST cable -->  Vsmart USB-C
+2   Charger    -- power ------->  Hub PD input
+3   First HDD  -- data -------->  Hub USB port
+    Second HDD -- data -------->  Another hub USB port
+```
+
+1. Connect the empty hub's fixed **HOST** cable to the phone.
+2. Connect the wall charger to the hub's **PD** (Power Delivery) input. Confirm that Android shows charging or full.
+3. Connect the two hard drives to the hub's **data** ports, one at a time. Let the first drive spin up before connecting the second.
+4. Confirm that Android still reports power and sees **both disks**. Let the startup controller check the volumes.
+
+We have no evidence that the WD Blue or WD Black must go first. If the phone resets or a disk disappears, stop. Decline any format or repair prompt. We saw both drive lights on while Android reported zero disks.
+
+**Why we connect power before the disks.** A different phone and hub combination lost both USB devices when we connected the charger. With the disks disconnected, the hub can switch power sources without interrupting a disk write.
+
+**What worked during recovery.** After the battery connector was reseated, the phone started while connected to a computer. We then moved the running phone to an already powered hub with both disks attached. We still cannot count on an unattended cold start after a power outage.
+
+## Recognize a power problem before Android starts
+
+The phone stopped vibrating when we connected power. A computer detected its early bootloader about every five seconds. Android never finished starting. With the battery disconnected, we saw the early bootloader again.
+
+After the owner reseated the battery cable connector and reassembled the phone, Android started. The battery gauge still read 100% while voltage fell from 4.147 V to 3.838 V during the hub transfer. The connector, battery and power circuit all remain possible causes.
+
+**If this happens again**, ask a repair technician to inspect the connector, test the battery under load and check the power circuit. Leave the phone assembled. USB power alone did not sustain startup in our observation.
+
+Use a hard, nonflammable surface with airflow. The cardboard in the [bench photo](docs/images/vsmart-bench.jpg) was temporary. Stop using and charging the phone if the battery swells, leaks, smells unusual or gets unusually hot. See [Fire and Rescue NSW charging guidance](https://www.fire.nsw.gov.au/fire-safety/home-fire-safety/topics/shop-charge-and-recycle-safely) and [U.S. Fire Administration battery guidance](https://www.usfa.fema.gov/prevention/home-fires/prevent-fires/batteries/).
+
+## Know when the server is ready
+
+| Stage | What happens |
+| --- | --- |
+| Android starts | The [power guard](vsmart-active-3/services/native/boot-power.sh) initially limits both CPU clusters to 793 MHz. After five stable minutes, it raises the limit in steps to 1.326 GHz. |
+| Power, network and disks are ready | The [startup controller](vsmart-active-3/services/native/immich343-boot.sh) waits for stable conditions. A loss of power readiness extends the wait. |
+| Both disks are read-only | The controller checks disk identities, NTFS metadata and storage markers. It starts PostgreSQL and Valkey on internal storage and checks the catalog paths. |
+| Storage checks pass | The controller enables writes, checks the combined pool, starts Immich and opens HTTPS last. |
+
+In the successful hub transfer, the controller recorded `online complete` **6 minutes 52 seconds** after its wait began. Android was already running. A failed disk check can keep Immich offline indefinitely. Pi-hole or SSH can work before the photo library is ready.
+
+The CPU limit controls frequency. It cannot guarantee a power draw or help a phone that resets before Android starts.
+
+## Protect the library when a drive stalls
+
+- **Check background jobs even when uploads are idle.** A video conversion kept a playback copy open during one stall. We disabled automatic video transcoding to reduce background work. Clients may need to play the original video format.
+- **Stop new requests before moving cables.** Stop the API and workers normally. Wait for open files and pending writes to clear. Unmount the pool and both disks before disconnecting them.
+- **If shutdown or unmount hangs, stop there.** Leave the drives powered. A forced disconnect previously left filesystem records inconsistent. Investigate the blocked operation before attempting recovery.
+- **Keep an independent backup.** The two 500 GB drives provide about 931.5 GiB in [one media folder](vsmart-active-3/README.md#where-the-data-goes). Each file lives on one disk. A catalog backup alone cannot recover a missing original.
+
+## Read transfer speeds
+
+The [download screenshot](docs/images/immich-download.png) shows **3.5 MB/s**, or **28 Mbit/s**. At that rate, the remaining 792 MB would take about **3 minutes 46 seconds**. That is consistent with the browser's four-minute estimate.
+
+An earlier single-drive setup served a 128 MiB video segment over local HTTPS in 6.879 seconds, about **19.5 MB/s**. A short segment and a complete file can give different results. The hub, CPU settings and storage layout have also changed.
+
+For a useful comparison, record the route, file size and elapsed time for a completed transfer. Divide the bytes received by the elapsed seconds. A client on home Wi-Fi can still use the cloud proxy if it uses public DNS. The hostname alone cannot identify the route.
+
+[Back to the architecture diagram](README.md#how-it-works)
