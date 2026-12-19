@@ -41,27 +41,27 @@ Away      -- HTTPS --> OCI -- WireGuard ----->+
 
 ![A Vsmart Active 3 connected to a powered Baseus hub with two 500 GB WD drives in USB enclosures](docs/images/vsmart-immich.png)
 
-| Temporary bench setup | Immich on an iPhone |
-| :---: | :---: |
-| <img src="docs/images/vsmart-bench.jpg" height="396" alt="The phone, two drives and powered hub together on the bench"> | <img src="docs/images/immich-upload.png" height="396" alt="Immich showing a 918 MiB upload at 11 percent and 11 MB per second"> |
-
 ### One terabyte in Immich
 
 The two drive labels add up to 1 TB in decimal units. Immich reports the combined capacity in binary units. At the time of this screenshot, it showed **165.2 GiB used out of 931.5 GiB**.
 
-<img src="docs/images/immich-storage.png" width="540" alt="Immich account panel showing 165.2 GiB of 931.5 GiB used">
+| Bench setup | Immich on an iPhone |
+| :---: | :---: |
+| <img src="docs/images/vsmart-bench.jpg" width="170" alt="The phone, two drives and powered hub together on the bench"> | <img src="docs/images/immich-storage.png" width="540" alt="Immich account panel showing 165.2 GiB of 931.5 GiB used"> |
 
 The account panel is an AI-edited excerpt. It keeps the account details and storage reading and omits the server address and photo grid.
 
 ### Storage cost
 
-We paid **356,582 VND** for the two 500 GB hard drives and their two USB enclosures after discounts and credits. This excludes the phone, hub and charger. See [the four prices and edited order images](vsmart-active-3/PRICING.md).
+We paid **356,582 VND (about US$13.86)** for the two 500 GB hard drives and two USB enclosures after discounts and credits. This excludes the phone, hub and charger. See [item prices in VND and USD, the exchange rate and order images](vsmart-active-3/PRICING.md).
 
 ### Power consumption
 
 The phone's USB input averaged **0.92 W during import** and **1.04 W during verification** in an earlier recovery. The hub and drives draw additional power. We have no wall reading for the complete server. See the [measurements, drive ratings and monthly energy calculation](LEARNING.md#power-consumption).
 
 ### Transfer speeds
+
+![Immich on an iPhone uploading a 918.0 MiB file at 11 MB/s with 11% complete](docs/images/immich-upload.png)
 
 ![Browser showing a download in progress at 3.5 MB/s with 126 MB of 918 MB received](docs/images/immich-download.png)
 

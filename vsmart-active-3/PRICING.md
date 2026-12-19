@@ -1,8 +1,21 @@
 # What the two-drive storage cost
 
-We paid **356,582 VND** for two 500 GB laptop hard drives and two USB enclosures. The drives cost **265,450 VND** together. The enclosures cost **91,132 VND** together.
+We paid **356,582 VND (about US$13.86)** for 1 TB of storage. The two 500 GB drives cost 265,450 VND (about US$10.32). The two USB enclosures cost 91,132 VND (about US$3.54).
 
-These are the amounts from four purchases in Vietnamese dong (VND). They exclude the phone, hub, charger, electricity and backup storage.
+| Item | Paid (VND) | Approx. USD |
+| --- | ---: | ---: |
+| 500 GB drive 1 | 134,013 | $5.21 |
+| 500 GB drive 2 | 131,437 | $5.11 |
+| EAGET E10 / E11 enclosure | 33,340 | $1.30 |
+| EAGET E16 enclosure | 57,792 | $2.25 |
+| **Total** | **356,582** | **$13.86** |
+
+We paid in Vietnamese dong (VND). The USD estimates use the [State Bank of Vietnam reference rate for 18 December 2026](https://en.vietnamplus.vn/reference-exchange-continue-going-up-on-december-18-post357398.vnp) of **25,725 VND per US dollar**. We converted the total before rounding, so the four rounded prices add up to one cent more.
+
+The total excludes the phone, hub, charger, electricity and backup storage.
+
+<details>
+<summary>Original prices, vouchers and discounts in VND</summary>
 
 | Item | Item price | Vouchers | Shopee coins | Payment discount | Paid |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -12,7 +25,11 @@ These are the amounts from four purchases in Vietnamese dong (VND). They exclude
 | EAGET E16 USB 3.0 enclosure | 88,800 | 31,008 | 0 | 0 | **57,792** |
 | **Total in VND** | **592,800** | **160,355** | **47,400** | **28,463** | **356,582** |
 
-The voucher column combines platform and shop vouchers. Shipping discounts covered all four delivery fees. The drive listings specify capacity only, so we cannot match a price to the WD Black or WD Blue by model.
+The voucher column combines platform and shop vouchers. Shipping discounts covered all four delivery fees.
+
+</details>
+
+The drive listings specify capacity only, so we cannot match a price to the WD Black or WD Blue by model.
 
 ## Order images
 
