@@ -198,6 +198,8 @@ Avoid `svc.sh start immich`, which selects the older service. Preserve `run/boot
 
 To monitor the disks after startup, follow [USB recovery](USB-RECOVERY.md#enable-or-pause-recovery). The optional helper requires two reviewed Caddy profiles and a private digest file. The live digest must match `R/private/direct05.sha256`. Configure the maintenance profile to close both client routes before you enable the monitor.
 
+The monitor checks for stalled requests as well as disconnects. The USB port action is off by default. Only this hardware combination has a reviewed procedure for a [read stall on the Black](USB-RECOVERY.md#when-the-drive-stays-visible). Keep the hub and port details in the private installation. Read the [checksum setting and its trade-off](USB-RECOVERY.md#background-reads) before changing the scan schedule.
+
 ## 9. Check the result
 
 From a privileged **Android shell**, use the status commands below. The Alpine SSH shell has a different filesystem view.

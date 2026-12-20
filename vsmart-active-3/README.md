@@ -43,7 +43,7 @@ A database backup preserves information such as album membership. It cannot repl
 
 The startup time varies. A missing disk, an unexpected volume, a failed check or an interrupted previous startup can keep Immich offline. Inspect the cause before clearing a hold. The controller does not repair a damaged disk.
 
-If a drive reconnects while Android is running, see [USB recovery](USB-RECOVERY.md). Check the separate monitor status before you act on an old startup record.
+If a drive stalls or reconnects, see [USB recovery](USB-RECOVERY.md). Check the separate monitor status before you act on an old startup record. A successful API ping alone cannot confirm that both disks work.
 
 ## One hostname, two routes
 

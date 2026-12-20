@@ -102,6 +102,16 @@ One day, both drives came back under new device names while Android kept running
 
 We restored the pair under supervision. Then we added a [USB monitor](vsmart-active-3/USB-RECOVERY.md) that watches the identity of each device. It can rebuild the pool after both drives return and pass their checks. A busy mount or failed check stops recovery for review. We tested disconnects with simulated disks to protect the only copy of some originals.
 
+### A drive can stall without disconnecting
+
+The next time, the WD Black was still in the device list. Four reads had stopped. The API still answered a ping. We had to look at completed disk requests to see the problem.
+
+We closed access and protected the Blue. We interrupted only the Black's data link. The drive came back in about three seconds. Checking both filesystems and matching the catalog took longer. Every original matched its path and size.
+
+The monitor now checks progress too. It can interrupt the Black's data link once, only with explicit permission and evidence of a read stall. If a write is pending, it stops for review. We simulated this sequence offline. We did not cause another outage.
+
+A scheduled checksum scan had been running. We paused that scan while we investigate the USB connection. The timing alone cannot tell us what caused the stall. Checking file sizes cannot detect every change to a photo or video.
+
 The CPU limit controls frequency. It cannot guarantee a power draw or help a phone that resets before Android starts.
 
 ## Protect the library when a drive stalls
