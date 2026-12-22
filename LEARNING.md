@@ -67,6 +67,30 @@ Use a plug-in energy meter at the wall to include the entire setup. Install it o
 
 For a 30-day month, [multiply average watts by 720 hours and divide by 1,000](https://www1.eere.energy.gov/education/pdfs/lesson301.pdf#page=14). For example, a **5 W** average at the wall would use **3.6 kWh per month**. This is an example until we have a wall reading.
 
+## CPU performance under the power limit
+
+How much CPU performance did we keep after limiting the clock speed? Earlier power failures made us cautious. We left Immich and Pi-hole running, waited for the disks and photo clients to go idle, then loaded two cores at a time.
+
+The [Helio P60](https://www.mediatek.com/products/smartphones/mediatek-helio-p60) supports up to 2 GHz. Our [startup script](vsmart-active-3/services/native/boot-power.sh) starts both CPU clusters at a 793 MHz limit. After five stable minutes, it raises the limit in steps to **1.326 GHz** to reduce sudden changes in power demand. Actual clock speeds can be lower.
+
+We used `stress-ng 0.17.08` with two low-priority workers for two seconds per pair. They multiplied single-precision numbers (FP32). One GFLOPS means one billion floating-point operations per second.
+
+| CPU cores | FP32 multiplication |
+|---|---:|
+| Core 0 + 1 | 4.64 GFLOPS |
+| Core 2 + 3 | 4.65 GFLOPS |
+| Core 4 + 5 | 3.32 GFLOPS |
+| Core 6 + 7 | 3.24 GFLOPS |
+| **Estimated combined** | **15.85 GFLOPS** |
+
+**We measured the four pairs separately.** The estimate adds their unrounded rates. We never loaded all eight cores together. They share power and cooling, so we cannot infer a sustained eight-core speed from this sum.
+
+The difference between pairs made more sense when we checked the clocks. In separate single-core runs, core 2 reached 2.32 GFLOPS at a reported 1.326 GHz. Core 6 reached 1.60 GFLOPS at 910 MHz. Both worked out to about 1.75 multiplications per reported clock cycle.
+
+The highest battery temperature we sampled was **28.3 °C**. Neither drive reported an I/O error, and we observed no service interruption. This test measures CPU arithmetic. [Immich transfer speeds](#read-transfer-speeds) also depend on storage and the network.
+
+The [vsmart-fp32 guide](vsmart-active-3/FP32.md) explains the calculation, the stop conditions and how to display these results without running the workload.
+
 ## Recognize a power problem before Android starts
 
 The phone stopped vibrating when we connected power. A computer detected its early bootloader about every five seconds. Android never finished starting. With the battery disconnected, we saw the early bootloader again.

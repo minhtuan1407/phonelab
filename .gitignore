@@ -71,6 +71,7 @@ recordings/
 !docs/images/price-case-e16.png
 
 # Local build products
+/vsmart-active-3/services/native/latest.json
 cache/
 .cache/
 build/

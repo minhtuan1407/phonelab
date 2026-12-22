@@ -68,6 +68,10 @@ We paid **356,582 VND (about US$13.86)** for the two 500 GB hard drives and two 
 
 The phone's USB input averaged **0.92 W during import** and **1.04 W during verification** in an earlier recovery. The hub and drives draw additional power. We have no wall reading for the complete server. See the [measurements, drive ratings and monthly energy calculation](LEARNING.md#power-consumption).
 
+### CPU performance
+
+With the CPU limit in place, two cores reached **4.65 GFLOPS** in a short single-precision multiplication test. We tested one pair at a time to limit the load on the running server. See [all four measurements](LEARNING.md#cpu-performance-under-the-power-limit) or [reproduce the table offline](vsmart-active-3/FP32.md).
+
 ### Transfer speeds
 
 ![Immich on an iPhone uploading a 918.0 MiB file at 11 MB/s with 11% complete](docs/images/immich-upload.png)

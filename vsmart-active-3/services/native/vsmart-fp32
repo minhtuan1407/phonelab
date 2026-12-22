@@ -1,0 +1,304 @@
+#!/usr/bin/python3 -IB
+"""One short CPU benchmark at a time, for this Vsmart's Alpine SSH shell."""
+import gzip
+import hashlib
+import io
+import json
+import math
+import os
+from pathlib import Path
+import re
+import resource
+import signal
+import socket
+import subprocess
+import sys
+import tarfile
+import tempfile
+import time
+
+PAIRS = ((0, 1), (2, 3), (4, 5), (6, 7))
+# Aggregate real-time bogo ops/s for the four published pairs. No local logs.
+EXAMPLE = (8858.65, 8859.86, 6341.04, 6177.05)
+# Pinned to the original Alpine 3.20, AArch64 build and its four extra libraries.
+HERE = Path(__file__).resolve().parent
+LAST = HERE / 'latest.json'
+# APK path, SHA-256, regular file to read, private destination name.
+PACKAGES = (
+    ('main/aarch64/libbsd-0.12.2-r0.apk',
+     '5685d7302b4bbb5665e6ad3e59c61e4cfa69bd2c78911f4fae5d2439b0088eba',
+     'usr/lib/libbsd.so.0.12.2', 'libbsd.so.0'),
+    ('main/aarch64/liblksctp-1.0.19-r5.apk',
+     '820b5bf1ee47950314fd77b095e0de01c3b64e31a76a87639b9054200ccfad8f',
+     'usr/lib/libsctp.so.1.0.19', 'libsctp.so.1'),
+    ('main/aarch64/libmd-1.1.0-r0.apk',
+     '48ef621c994f1ed7a56b6ecac6534a0dff889e067384e5863a742adf73b3b2c2',
+     'usr/lib/libmd.so.0.1.0', 'libmd.so.0'),
+    ('community/aarch64/judy-1.0.5-r1.apk',
+     '04937442ba0ea70ed88e997e6b8ac18c4b3f66c635f257b4b7a9c15f29b4b7a0',
+     'usr/lib/libJudy.so.1.0.3', 'libJudy.so.1'),
+    ('community/aarch64/stress-ng-0.17.08-r0.apk',
+     '74e5e6bbd1094ce1d3fb2a75408d0196d1a6107f61a3b0744e2afb2e4caed956',
+     'usr/bin/stress-ng', 'stress-ng'),
+)
+BASE = Path('/native/immich343-20261218')
+BATTERY = Path('/sys/class/power_supply/battery')
+USB = Path('/sys/class/dual_role_usb/dual-role-type_c_port0')
+
+
+def require(ok, reason):
+    if not ok:
+        raise RuntimeError(reason)
+
+
+def gflops(bogo_rate):
+    # Each floatmul bogo op is 32,768 passes of 16 FP32 multiplies.
+    return bogo_rate * 8 * 65536 / 1_000_000_000
+
+
+def fp32_rate(output):
+    # stress-ng 0.17.08 stress-fp.c, STRESS_FP_MUL. Use aggregate real-time
+    # bogo ops/s. The separate Mfp-ops/s line is a per-worker harmonic mean.
+    rows = re.findall(r'(?m)^stress-ng:\s+metrc:\s+\[\s*\d+\]\s+fp\s+'
+                      r'\d+\s+([\d.]+)\s+[\d.]+\s+[\d.]+\s+([\d.]+)\s+', output)
+    require(len(rows) == 1, 'Unexpected stress-ng metrics')
+    seconds, bogo_rate = map(float, rows[0])
+    require(1.90 <= seconds < 3.0 and math.isfinite(bogo_rate) and bogo_rate > 0,
+            'Incomplete measurement')
+    return gflops(bogo_rate)
+
+
+def table(rates):
+    require(len(rates) == len(PAIRS) and all(math.isfinite(r) and r > 0 for r in rates),
+            'Expected four complete measurements')
+    print('| CPU cores | FP32 multiplication |')
+    print('|---|---:|')
+    for (a, b), rate in zip(PAIRS, rates):
+        print(f'| Core {a} + {b} | {rate:.2f} GFLOPS |')
+    print(f'| Estimated combined | {sum(rates):.2f} GFLOPS |')
+    print('Sum of four separate runs. Simultaneous eight-core performance can differ.')
+
+
+def read(path):
+    return Path(path).read_text().strip()
+
+
+def check_phone(boot):
+    require(read(BASE / 'run/immich-boot.state') == boot + ' online complete'
+            and read(BASE / 'run/immich-reconnect.state').split()[:2] == [boot, 'watching'],
+            'Immich startup or storage recovery in progress')
+    require(not any((BASE / x).exists() for x in
+                    ('run/boot-incomplete', '.boot-paused', '.no-uploads', '.no-public')),
+            'Immich maintenance flag present')
+    listen = set()
+    for proto in ('tcp', 'tcp6'):
+        for line in read('/proc/net/' + proto).splitlines()[1:]:
+            cols = line.split()
+            port = int(cols[1].split(':')[-1], 16)
+            if cols[3] == '0A':
+                listen.add(port)
+            if port in (443, 12283, 2283, 2284) and cols[3] == '01':
+                raise RuntimeError('Active HTTPS or Immich connection. Retry when idle.')
+    require({22, 53, 443, 2283, 2284, 12283, 15434, 16384} <= listen,
+            'A usual service is offline')
+    mem = next(l for l in read('/proc/meminfo').splitlines() if l.startswith('MemAvailable:'))
+    require(int(mem.split()[1]) > 512 * 1024, 'Low memory')
+
+
+def check_power():
+    require(read(BATTERY / 'status') in ('Charging', 'Full')
+            and read(USB / 'data_role') == 'host' and read(USB / 'power_role') == 'sink',
+            'Charging or USB role changed')
+    for policy in ('policy0', 'policy4'):
+        limit = int(read(Path('/sys/devices/system/cpu/cpufreq') / policy / 'scaling_max_freq'))
+        require(0 < limit <= 1326000, 'CPU limit exceeds the reference setting')
+    mv = int(read('/sys/devices/platform/charger/ADC_Charger_Voltage'))
+    uv = int(read(BATTERY / 'voltage_now'))
+    temp = int(read(BATTERY / 'temp'))
+    require(mv >= 4700 and uv >= 4030000 and 0 < temp < 340,
+            f'Outside benchmark limits ({mv} mV input, {uv/1e6:.3f} V battery, {temp/10} C)')
+
+
+def disks():
+    # Only kernel counters. No folders or files on either HDD are opened.
+    nodes = sorted(Path('/sys/block').glob('sd[a-z]'))
+    require(len(nodes) == 2, 'Expected two drives')
+    state = []
+    for dev in nodes:
+        stats = read(dev / 'stat').split()
+        require(read(dev / 'device/state') == 'running'
+                and int(read(dev / 'device/ioerr_cnt'), 0) == 0, 'USB drive error')
+        require(stats[8] == '0' and read(dev / 'inflight').split() == ['0', '0'],
+                'Disk busy. Retry when idle.')
+        state.append((str(dev.resolve()), stats[0], stats[4]))
+    return state
+
+
+def unpack(root):
+    kit = root / 'kit'
+    kit.mkdir()
+    for path, digest, member, dest in PACKAGES:
+        apk = HERE / Path(path).name
+        require(apk.is_file() and not apk.is_symlink() and apk.stat().st_uid == 0
+                and apk.stat().st_mode & 0o022 == 0 and apk.stat().st_size < 7_000_000,
+                f'Missing or unsafe Alpine package: {apk.name}')
+        data = apk.read_bytes()
+        require(hashlib.sha256(data).hexdigest() == digest, 'Package integrity check failed')
+        subprocess.run(['/sbin/apk', 'verify', str(apk)], stdout=subprocess.DEVNULL,
+                       check=True, timeout=6, stdin=subprocess.DEVNULL)
+        with tarfile.open(fileobj=io.BytesIO(gzip.decompress(data)),
+                          mode='r:', ignore_zeros=True) as tf:
+            item = tf.getmember(member)
+            require(item.isfile(), 'Wrong archive member')
+            (kit / dest).write_bytes(tf.extractfile(item).read())
+        (kit / dest).chmod(0o755 if dest == 'stress-ng' else 0o644)
+    kit.chmod(0o755)
+    scratch = root / 'scratch'
+    scratch.mkdir(mode=0o700)
+    os.chown(scratch, 65534, 65534)
+    root.chmod(0o711)
+
+
+def measure(root, pair, boot, baseline):
+    def low_priority():
+        os.nice(18)
+        os.sched_setaffinity(0, set(pair))
+        require(os.sched_getaffinity(0) == set(pair), 'Cannot select both cores')
+        resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+        os.setgroups([])
+        os.setgid(65534)
+        os.setuid(65534)
+
+    def guard():
+        check_power()
+        require(disks() == baseline, 'Disk counters changed. Retry when idle.')
+
+    scratch = root / 'scratch'
+    env = dict(PATH='/bin:/usr/bin', TMPDIR=str(scratch), HOME=str(scratch),
+               LD_LIBRARY_PATH=str(root / 'kit'), LC_ALL='C')
+    args = [str(root / 'kit/stress-ng'), '--fp', '2', '--fp-method', 'floatmul',
+            '--timeout', '2s', '--metrics', '--no-oom-adjust', '--no-rand-seed',
+            '--temp-path', str(scratch)]
+    require(pair in PAIRS, 'Invalid CPU pair')
+    print(f'Measuring cores {pair[0]} + {pair[1]} ...', file=sys.stderr, flush=True)
+    check_phone(boot)
+    for _ in range(3):
+        guard()
+        time.sleep(0.18)
+    check_phone(boot)
+    guard()
+    deadline = time.monotonic() + 3.8
+    worker = subprocess.Popen(args, cwd=scratch, env=env, stdin=subprocess.DEVNULL,
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                              start_new_session=True, preexec_fn=low_priority)
+    try:
+        tick = 0
+        while worker.poll() is None:
+            guard()
+            if tick % 3 == 0:
+                check_phone(boot)
+            require(time.monotonic() < deadline, 'Worker timed out')
+            time.sleep(0.11)
+            tick += 1
+        output = worker.communicate(timeout=1)[0]
+        require(worker.returncode == 0 and 'passed: 2: fp (2)' in output
+                and 'metrics untrustworthy: 0' in output, 'Benchmark failed or metrics invalid')
+    finally:
+        if worker.poll() is None:
+            try:
+                os.killpg(worker.pid, signal.SIGTERM)
+                worker.wait(timeout=0.6)
+            except subprocess.TimeoutExpired:
+                os.killpg(worker.pid, signal.SIGKILL)
+                worker.wait(timeout=1)
+            except ProcessLookupError:
+                pass
+    guard()
+    check_phone(boot)
+    return fp32_rate(output)
+
+
+def on_vsmart(check_only=False):
+    os.umask(0o077)
+    require(os.geteuid() == 0 and os.uname().machine == 'aarch64'
+            and read('/etc/alpine-release').startswith('3.20.')
+            and read('/sys/firmware/devicetree/base/model').rstrip('\0') == 'MT6771V/C'
+            and BASE.is_dir(), 'Unexpected phone or Alpine environment')
+    require(set(range(8)) <= os.sched_getaffinity(0), 'Expected eight available cores')
+    internal = os.stat('/native').st_dev
+    require(os.stat('/tmp').st_dev == internal == HERE.stat().st_dev,
+            'Use internal storage for the tool and temporary files')
+    require(HERE.stat().st_uid == 0 and HERE.stat().st_mode & 0o077 == 0,
+            'Install in a root-only directory')
+    space = os.statvfs('/tmp')
+    require(space.f_bavail * space.f_frsize > 64 * 1024**2, 'Low internal storage')
+    boot = read('/proc/sys/kernel/random/boot_id')
+    check_power()
+    check_phone(boot)
+    baseline = disks()
+    if check_only:
+        print('Power, USB, disk counters and service listeners look ready at this moment.')
+        print('No benchmark started.')
+        return
+    rates = []
+    # A second copy cannot start a simultaneous benchmark.
+    with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as lock:
+        lock.bind('\0vsmart-fp32-pair-benchmark')
+        with tempfile.TemporaryDirectory(prefix='vsmart-fp.', dir='/tmp') as tmp:
+            root = Path(tmp)
+            unpack(root)
+            for pair in PAIRS:
+                if rates:
+                    time.sleep(2)
+                rates.append(measure(root, pair, boot, baseline))
+        check_power()
+        check_phone(boot)
+        require(disks() == baseline, 'Disk activity at end of measurements')
+        table(rates)
+        with tempfile.TemporaryDirectory(dir=HERE) as tmp:
+            saved = Path(tmp) / 'latest.json'
+            saved.write_text(json.dumps([time.strftime('%Y-%m-%d %H:%M:%S UTC', time.gmtime()), rates]))
+            os.replace(saved, LAST)
+
+
+def main(args):
+    if args == ['--manifest']:
+        for path, digest, _, _ in PACKAGES:
+            print(f'{digest}  {path}')
+        return
+    if args == ['--example']:
+        print('Published example from four two-second Vsmart runs')
+        table([gflops(rate) for rate in EXAMPLE])
+        return
+    if args == ['--last']:
+        if not LAST.exists():
+            print('No local measurement yet. Use --example for the published results.')
+            return
+        when, rates = json.loads(read(LAST))
+        print('Last completed phone run on ' + when)
+        table(rates)
+        return
+    if args in ([], ['--run'], ['--check']):
+        def interrupted(sig, frame):
+            raise SystemExit('Stopped by signal.')
+        signal.signal(signal.SIGHUP, interrupted)
+        signal.signal(signal.SIGTERM, interrupted)
+        on_vsmart(check_only=args == ['--check'])
+        return
+    print('vsmart-fp32            Run four low-priority FP32 multiplication measurements.')
+    print('vsmart-fp32 --example  Show the published example offline.')
+    print('vsmart-fp32 --manifest List the Alpine package checksums and paths.')
+    print('vsmart-fp32 --check    Read current conditions without a benchmark.')
+    print('vsmart-fp32 --last     Show the last successful table without a benchmark.')
+    print('Use when idle. Runs two cores for two seconds at a time. Ctrl+C stops it.')
+    if args not in (['--help'], ['-h']):
+        sys.exit(2)
+
+
+if __name__ == '__main__':
+    try:
+        main(sys.argv[1:])
+    except KeyboardInterrupt:
+        sys.exit('Stopped by user.')
+    except Exception as exc:
+        sys.exit('Stopped: ' + str(exc))
