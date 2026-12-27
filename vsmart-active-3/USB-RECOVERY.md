@@ -29,6 +29,30 @@ Read the boot ID first. `online complete` describes startup. Check the separate 
 
 From the administration SSH shell, read `/native/immich343-20261218/run/immich-reconnect.state` and `logs/reconnect.log` in the same release. These are private records. A saved state alone cannot prove that the monitor is alive.
 
+## Large video uploads and stalled reads
+
+The powered USB hub has a history of stalls. Treat the entire USB connection as unreliable. A steady light, a mounted volume and a successful API ping can all occur while a disk stops completing requests. The hub, cable, enclosure, disk, driver and power supply remain possible causes.
+
+On 27 December a video of about 10 GiB reached the catalog. During metadata extraction, FFprobe read the video to build an index for HTTP Live Streaming (HLS). The WD Black stopped completing reads. One retry stalled again. Both access routes closed because both disks share the same media folder. The original and the failed job were retained.
+
+### Reduce the read load
+
+The [4.0.1 upgrade guide](UPGRADE.md) links the patch and shows how we tested it. On one synthetic 10.5 GiB MOV, the app read 55.4 MiB instead of 10.56 GiB during metadata and preview work.
+
+- Keep background video conversion and real-time HLS off for direct playback. In stock 3.4.3 and 4.0.1, these settings alone still allow a full packet scan.
+- Skip the packet scan only when both features are off. Keep the normal stream probe, capture date, duration and preview generation. Version 4 takes one frame and uses it for both image sizes.
+- If you enable HLS later, extract metadata for the affected videos before using adaptive streaming. Run a small batch under supervision.
+- Keep the upload and copy integrity checks in place. Skipping the HLS index does not verify a video. Keep an independent copy of the original.
+
+### If a transfer appears to hang
+
+1. Pause client retries. Look for a catalog entry and check the active or failed job. A client can finish uploading before the server finishes processing.
+2. Check the USB monitor and the kernel counters. Compare completed reads and writes over time. Keep the phone, charger and disks connected.
+3. Leave the automatic safety checks in control. Pending writes or uncertain counters require review. A timeout alone cannot establish that a reset is safe.
+4. After recovery, verify both mounts, the job queue and sign-in on both routes. Keep a repeatedly failing job out of the automatic retry path. Do not run a library-wide retry.
+
+This reduces avoidable reads. A long download, file copy or another device fault can still block the shared pool. The service can pause again to protect writes.
+
 ## When the drive stays visible
 
 Every ten seconds the monitor reads kernel counters. It compares completed operations, transferred sectors, outstanding requests and SCSI completions. Progress or a gap of more than 20 seconds starts the timer again. It does not open a photo or video.
@@ -63,7 +87,7 @@ Three checks at 30-second intervals must show that port 443 is missing. The priv
 
 The second incident occurred during a scheduled file checksum scan. That timing does not identify the cause. We disabled scheduled file checksums in the private Immich configuration while investigating the USB connection. We kept the metadata jobs and the read-only startup checks.
 
-The following fragment applies to Immich 3.4.3. Merge it into the existing configuration only if you accept the loss of scheduled content verification.
+The following fragment applies to Immich 3.4.3 and 4.0.1. Merge it into the existing configuration only if you accept the loss of scheduled content verification.
 
 ```json
 {"integrityChecks":{"checksumFiles":{"enabled":false}}}

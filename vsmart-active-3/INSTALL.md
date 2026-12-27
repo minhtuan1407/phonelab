@@ -91,40 +91,21 @@ The optional [blocklist hook](services/native/vsmart-blocklist.sh) calls the [Py
 
 ## 4. Build the Immich release on the workstation
 
-We built Immich **3.4.3** from a synchronized fork. Its source tree matched the [upstream release commit](https://github.com/immich-app/immich/tree/3cda48cf1587ab1d7bece6a52418bc78b4f98789). The Android integration lives in this project. Document any application changes in a separate pull request on the fork.
+Follow the [4.0.1 application build](UPGRADE.md#rebuild-the-application) first. It gives you the reviewed server, web client, native modules and a checksum for the video metadata change. Keep the build output directory open in the same Bash session.
 
-Use a Linux workstation with Git, Docker Buildx for `linux/arm64` and crane. Set `IMMICH_FORK` to your fork's clone URL without embedded credentials. This build excerpt uses the [server Dockerfile](https://github.com/immich-app/immich/blob/3cda48cf1587ab1d7bece6a52418bc78b4f98789/server/Dockerfile) and a [filesystem tar export](https://docs.docker.com/build/exporters/local-tar/).
+The reference installation keeps PostgreSQL 14, VectorChord 0.4.3 and Valkey 9.1.2. A server upgrade does not require reinstalling these services. For a **fresh installation only**, use crane to export the pinned ARM64 roots into the private build directory. A different PostgreSQL major version requires its own database migration.
 
 ```bash
-set -eu
-umask 077
-out=$(mktemp -d)
-rev=3cda48cf1587ab1d7bece6a52418bc78b4f98789
-tree=1b73aed2c79ea0dd4c29469a37f9f323c41b8cba
-git clone --no-checkout "$IMMICH_FORK" "$out/source"
-cd "$out/source"
-git checkout --detach "$rev"
-test "$(git rev-parse 'HEAD^{tree}')" = "$tree"
-
-docker buildx build --platform linux/arm64 \
-  --build-arg BUILD_SOURCE_REF=v3.4.3 \
-  --build-arg BUILD_IMAGE=v3.4.3 \
-  --build-arg BUILD_SOURCE_COMMIT="$rev" \
-  --file server/Dockerfile --output "type=tar,dest=$out/app.tar" .
-
-# Read both pinned image references from the same checkout.
-db=$(awk '$1=="image:" && $2~/^ghcr.io\/immich-app\/postgres:/ {print $2}' docker/docker-compose.yml)
-queue=$(awk '$1=="image:" && $2~/^docker.io\/valkey\/valkey:/ {print $2}' docker/docker-compose.yml)
-case "$db" in *@sha256:*) ;; *) exit 1 ;; esac
-case "$queue" in *@sha256:*) ;; *) exit 1 ;; esac
+set -euo pipefail
+cd "${out:?Run the application build first}"
+db=ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0@sha256:bcf63357191b76a916ae5eb93464d65c07511da41e3bf7a8416db519b40b1c23
+queue=docker.io/valkey/valkey:9@sha256:418652cfb58ef879d4978c33553735d7147016032d5aefaa14c828e611eb9dfd
 crane export --platform linux/arm64 "$db" "$out/db.tar"
 crane export --platform linux/arm64 "$queue" "$out/queue.tar"
-cd "$out"
-sha256sum app.tar db.tar queue.tar > SHA256SUMS
-printf 'Build directory %s\n' "$out"
+sha256sum db.tar queue.tar > SERVICE-SHA256SUMS
 ```
 
-The [matching Compose file](https://github.com/immich-app/immich/blob/3cda48cf1587ab1d7bece6a52418bc78b4f98789/docker/docker-compose.yml) supplies the PostgreSQL and Valkey images. Transfer the archives over an authenticated connection. Check `sha256sum -c SHA256SUMS` against the trusted manifest before extraction. Unpack into separate **empty staging directories**. Preserve Linux owners, modes and symbolic links. Keep archives and restored data outside Git.
+Transfer the archives privately. Check the service manifest against the workstation copy and run `sha256sum -c SERVICE-SHA256SUMS`. Unpack into separate empty staging directories. Preserve Linux owners, modes and symbolic links. Keep archives, secrets and restored data outside Git.
 
 ## 5. Connect the local services
 
@@ -134,7 +115,7 @@ The [runtime script](services/native/immich343-runtime.sh) supplies the environm
 | --- | --- | --- |
 | `R/root/db` | PostgreSQL 14 and VectorChord 0.4.3 | `db.tar`, database files and a shared memory compatibility library. The database listens on loopback port 15434. |
 | `R/root/queue` | Valkey 9 | `queue.tar`, a private `/work/photos.conf` and local job data. Immich uses its Redis connection settings on loopback port 16384. |
-| `R/root/app` | Immich web, API and background workers | `app.tar`, [immich.json](services/immich-config.json) and private database and queue credentials. The API listens on loopback port 12283. |
+| `R/root/app` | Immich web, API and background workers | `app.tar`, [4.0.1 settings](services/native/immich401.example.json) and private database and queue credentials. The API listens on loopback port 12283. |
 | `R/root/edge` | Caddy | A separate ARM64 Linux filesystem with `/bin/caddy`, `setpriv`, a private proxy configuration and certificate storage. |
 
 **PostgreSQL.** This kernel lacks System V shared memory. We compiled [sysvshm-shim.c](services/native/sysvshm-shim.c) with [build-shim.sh](services/native/build-shim.sh) in an ARM64 Debian Bookworm environment with the source at `/src`. The resulting `/usr/local/lib/libsysvshm.so` inside the database root provides the small shared segment that PostgreSQL needs. Only the database commands load it through `LD_PRELOAD`. Never run two database servers against that data directory.
@@ -143,7 +124,7 @@ The [runtime script](services/native/immich343-runtime.sh) supplies the environm
 
 **Valkey.** Initialize the authenticated queue privately before enabling automatic startup. Bind it to loopback and enable `appendonly yes`. Match the queue's `/work/auth` with the app's `/config/valkey.secret`. Keep `/data/appendonlydir` inside the queue root. On restart, `valkey-check-rdb` checks the base snapshot and `valkey-check-aof` checks incremental logs. A failed check stops startup.
 
-**Immich.** Set the external address in the private `/config/immich.json`. The launcher runs `tini` and `server/bin/start.sh` from `/usr/src/app`. This starts the API and workers. The build includes the web client, Sharp and FFmpeg. Preview quality is 85. Thumbnail and metadata jobs each use one worker slot. Machine learning and automatic video conversion stay disabled.
+**Immich.** Set the external address in the private `/config/immich.json`. The launcher runs `tini` and `server/bin/start.sh` from `/usr/src/app`. This starts the API and workers. The build includes the web client, Sharp and FFmpeg. Preview quality is 85. Thumbnail and metadata jobs each use one worker slot. Machine learning, automatic conversion and real-time streaming stay disabled. The startup check needs the reviewed module checksum in `R/private/app401.sha256`.
 
 ## 6. Attach the media without changing catalog paths
 

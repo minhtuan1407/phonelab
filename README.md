@@ -2,7 +2,7 @@
 
 A rooted Vsmart Active 3 runs Immich, Pi-hole and SSH on Android. Two 500 GB USB hard drives give Immich **1 TB of storage**. The phone keeps the database and job queue on internal storage.
 
-[Installation](vsmart-active-3/INSTALL.md) · [Hardware and storage](vsmart-active-3/) · [Pi-hole dashboard](#pi-hole-dashboard) · [Pricing](vsmart-active-3/PRICING.md) · [Lessons learned](LEARNING.md)
+[Installation](vsmart-active-3/INSTALL.md) · [Immich 4.0.1 and USB stalls](vsmart-active-3/UPGRADE.md) · [Hardware and storage](vsmart-active-3/) · [Pi-hole dashboard](#pi-hole-dashboard) · [Pricing](vsmart-active-3/PRICING.md) · [Lessons learned](LEARNING.md)
 
 ## How it works
 

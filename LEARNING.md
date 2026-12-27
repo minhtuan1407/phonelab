@@ -138,6 +138,12 @@ A scheduled checksum scan had been running. We paused that scan while we investi
 
 The CPU limit controls frequency. It cannot guarantee a power draw or help a phone that resets before Android starts.
 
+## A completed upload can still cause a long read
+
+We uploaded a large video. It reached the catalog, then the whole site went offline. FFprobe was reading the video again to build an index for streaming. A second attempt stalled the WD Black again. We already had video conversion off.
+
+This hub has stalled before. We treat the USB connection as unreliable and avoid unnecessary reads in software. The [incident and recovery notes](vsmart-active-3/USB-RECOVERY.md#large-video-uploads-and-stalled-reads) explain why the two drives still need a shared safety check.
+
 ## Protect the library when a drive stalls
 
 - **Check background jobs even when uploads are idle.** A video conversion kept a playback copy open during one stall. We disabled automatic video transcoding to reduce background work. Clients may need to play the original video format.

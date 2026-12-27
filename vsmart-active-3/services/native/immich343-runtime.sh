@@ -42,6 +42,7 @@ pg343(){
 }
 
 preflight() {
+    verify_app_build
     test "$(stat -c %d:%i "$A$D")" = "$(stat -c %d:%i "$R")"
     test -c /dev/fuse && test -c "$A/dev/fuse" || exit 34
     test -f "$A/native/bin/immich343-check.py"
@@ -388,7 +389,36 @@ prove_pool() {
      guest343 app /bin/sh -ec 'cd /usr/src/app/upload;for f in library upload thumbs encoded-video backups profile;do test -s "$f/.immich" && test -r "$f/.immich" || exit 77;done'
 }
 
+# This check reads only internal storage. A release mix-up must stop before
+# an older worker can request the complete packet index again.
+verify_app_build() {
+    app_pin=private/app401.sha256
+    app_module=root/app/usr/src/app/server/dist/services/metadata.service.js
+    test -f "$app_pin" && test ! -L "$app_pin" || exit 107
+    test -f "$app_module" && test ! -L "$app_module" || exit 107
+    app_package=root/app/usr/src/app/server/package.json
+    test -f "$app_package" && test ! -L "$app_package" || exit 107
+    admin /usr/bin/python3 -IB -c '
+import json, sys
+package = json.load(sys.stdin)
+sys.exit(0 if package.get("name") == "immich" and package.get("version") == "4.0.1" else 1)
+' <"$app_package" || exit 107
+    expected_module=$(cat "$app_pin")
+    test "${#expected_module}" = 64 || exit 107
+    actual_module=$(sha256sum "$app_module")
+    test "${actual_module%% *}" = "$expected_module" || exit 107
+}
+
+# The first v4 start can rebuild the location index after the API answers.
+# Only a supervised migration gets a longer wait. Boot and USB recovery
+# keep their previous limit. Both workers must report ready in either case.
+app_attempts() {
+    case "${1:-}" in migration) echo 300 ;; *) echo 75 ;; esac
+}
+
 start_app() {
+    verify_app_build
+    limit=$(app_attempts "${1:-}")
     test -f .live-343 && test -f .pool-20261218 || exit 104
     test ! -e "run/app-$boot.pid" && test ! -e "logs/app-$boot.log" || exit 119
     test ! -e root/app/usr/src/app/upload/.external-branch || exit 43
@@ -397,8 +427,8 @@ start_app() {
     for status in proc dev/urandom dev/shm; do ismnt "$R/root/app/$status" || exit 111;done
     test "$(awk '/MemAvailable/{print int($2/1024)}' /proc/meminfo)" -gt 1900
     "$B" env -i HOME=/work TZ=Asia/Ho_Chi_Minh USER=immichsvc LOGNAME=immichsvc LANG=C.UTF-8 NODE_ENV=production IMMICH_ENV=production PATH=/usr/local/bin:/usr/bin:/bin:/usr/src/app/server/bin XDG_DATA_DIRS=/usr/lib/jellyfin-ffmpeg/share:/usr/local/share:/usr/share MAGICK_CONFIGURE_PATH=/etc/ImageMagick \
-     IMMICH_BUILD_IMAGE=v3.4.3 IMMICH_SOURCE_REF=v3.4.3 IMMICH_REPOSITORY=immich-app/immich IMMICH_REPOSITORY_URL=https://github.com/immich-app/immich IMMICH_SOURCE_URL=https://github.com/immich-app/immich/tree/v3.4.3 \
-     IMMICH_CONFIG_FILE=/config/immich.json IMMICH_ALLOW_SETUP=false IMMICH_HOST=127.0.0.1 IMMICH_PORT=12283 IMMICH_MACHINE_LEARNING_ENABLED=false IMMICH_MEDIA_LOCATION=/usr/src/app/upload IMMICH_WORKERS_INCLUDE=api,microservices IMMICH_ALLOW_EXTERNAL_PLUGINS=false \
+     IMMICH_BUILD_IMAGE=v4.0.1 IMMICH_SOURCE_REF=phonelab/4.0.1 IMMICH_SOURCE_COMMIT=56fce91a55f35794547d1698c6138d4e44f8ec34 IMMICH_REPOSITORY=minhtuan1407/immich IMMICH_REPOSITORY_URL=https://github.com/minhtuan1407/immich IMMICH_SOURCE_URL=https://github.com/minhtuan1407/immich/commit/56fce91a55f35794547d1698c6138d4e44f8ec34 \
+     IMMICH_CONFIG_FILE=/config/immich.json IMMICH_ALLOW_SETUP=false IMMICH_HOST=127.0.0.1 IMMICH_PORT=12283 IMMICH_CONFIG_MACHINE_LEARNING_ENABLED=false IMMICH_CONFIG_FFMPEG_TRANSCODE=disabled IMMICH_CONFIG_FFMPEG_REALTIME_ENABLED=false IMMICH_MEDIA_LOCATION=/usr/src/app/upload IMMICH_WORKERS_INCLUDE=api,microservices IMMICH_ALLOW_EXTERNAL_PLUGINS=false \
      DB_VECTOR_EXTENSION=vectorchord DB_HOSTNAME=127.0.0.1 DB_PORT=15434 DB_DATABASE_NAME=livephoto DB_USERNAME=immich_app DB_PASSWORD_FILE=/config/db.secret \
      REDIS_HOSTNAME=127.0.0.1 REDIS_PORT=16384 REDIS_DBINDEX=0 REDIS_PASSWORD_FILE=/config/valkey.secret \
      NO_COLOR=1 CPU_CORES=2 UV_THREADPOOL_SIZE=4 MALLOC_ARENA_MAX=2 NODE_OPTIONS=--max-old-space-size=768 \
@@ -412,7 +442,7 @@ start_app() {
      if grep -q 'Microservices:NestApplication.*successfully started' "logs/app-$boot.log" &&
         grep -q 'Api:NestApplication.*successfully started' "logs/app-$boot.log" &&
         admin /usr/bin/python3 -c 'import http.client, json; h=http.client.HTTPConnection("127.0.0.1",12283,timeout=3);h.request("GET","/api/server/ping");r=h.getresponse();ok=r.status==200 and json.load(r).get("res")=="pong";h.close();raise SystemExit(0 if ok else 1)' 2>>"logs/readiness-$boot.log";then break;fi
-     i=$((i+1));test "$i" -lt 75 || exit 83
+     i=$((i+1));test "$i" -lt "$limit" || exit 83
      "$B" sleep 2
     done
     # Sign-in must still be mandatory before accepting client connections.

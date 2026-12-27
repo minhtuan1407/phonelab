@@ -4,6 +4,8 @@ This project uses a rooted Vsmart Active 3 (V530A, Android device name `coconut`
 
 The reference installation uses Android 10, Magisk, a powered USB-C hub and two 500 GB laptop drives. Check the kernel interfaces and power supply on your device before you adapt any scripts.
 
+We use [Immich 4.0.1 with a direct playback patch](UPGRADE.md). It avoids an extra scan of large videos when both conversion modes are off. Read the [USB recovery guide](USB-RECOVERY.md) if the app stops responding.
+
 Start with [how we installed the services](INSTALL.md) for the build commands, private setup and boot sequence. See [storage pricing](PRICING.md) for the four purchases.
 
 Read the [connection order and recovery notes](../LEARNING.md) before connecting the drives. The [power measurements](../LEARNING.md#power-consumption) separate phone input from the two drives' power requirements.
@@ -49,7 +51,7 @@ If a drive stalls or reconnects, see [USB recovery](USB-RECOVERY.md). Check the 
 
 The example name is `photo.lab.example.org`. On the home network, Pi-hole points it to the phone at `192.168.50.55`. The public route uses a reverse proxy and a private WireGuard tunnel. Both routes need a certificate for the same hostname. Clients that use a public resolver can take the public route even at home.
 
-The phone runs the Immich API, workers, catalog and queue. The [example settings](services/immich-config.json) use 85% preview quality and disable machine learning and video transcoding. A client must support the original video format if no playback copy exists.
+The phone runs the Immich API, workers, catalog and queue. The [4.0.1 settings](services/native/immich401.example.json) use 85% preview quality and disable machine learning and video transcoding. A client must support the original video format if no playback copy exists.
 
 ## Files to read first
 

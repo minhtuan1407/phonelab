@@ -96,7 +96,7 @@ admin() {
     echo "admin $1 ${2:-}" >>events
     case "$1" in
     /usr/bin/python3)
-        if test "$4" = queue; then "$@"; else test ! -e bad-serial; fi;;
+        if test "$3" = -c || test "$4" = queue; then "$@"; else test ! -e bad-serial; fi;;
     /usr/bin/ntfsinfo) if test -e dirty;then echo 'Volume Flags: 0x0001'
         else echo 'Volume Flags: 0x0000';fi;;
     /usr/bin/ntfsfix) test "$2" = --no-action; echo 'Mounting volume... OK';;
@@ -157,6 +157,52 @@ guest343() {
         events = (self.d / "events").read_text()
         self.assertEqual(run.returncode == 0, ok, run.stderr + run.stdout + events)
         return events
+
+    def test_first_migration_has_a_separate_bounded_readiness_window(self):
+        self.call('test "$(app_attempts)" = 75')
+        self.call('test "$(app_attempts recovery)" = 75')
+        self.call('test "$(app_attempts migration)" = 300')
+        runtime = SCRIPT.read_text()
+        preflight = runtime.split("preflight() {", 1)[1].split("identify() {", 1)[0]
+        self.assertIn("verify_app_build", preflight)
+        launch = runtime.split("start_app() {", 1)[1].split("publish() {", 1)[0]
+        self.assertIn('limit=$(app_attempts "${1:-}")', launch)
+        self.assertIn('test "$i" -lt "$limit" || exit 83', launch)
+        for part in ("Microservices:NestApplication", "Api:NestApplication", "/api/server/ping", "/api/users/me"):
+            self.assertIn(part, launch)
+
+    def test_release_requires_the_reviewed_metadata_module(self):
+        module = self.d / "root/app/usr/src/app/server/dist/services/metadata.service.js"
+        module.parent.mkdir(parents=True)
+        module.write_bytes(b"reviewed")
+        pin = self.d / "private/app401.sha256"
+        self.call("verify_app_build", ok=False)
+        pin.write_text(hashlib.sha256(module.read_bytes()).hexdigest() + "\n")
+        package = module.parents[2] / "package.json"
+        self.call("verify_app_build", ok=False)
+        package.write_text('{"name":"immich","version":"3.4.3"}')
+        self.call("verify_app_build", ok=False)
+        package.write_text('{"name":"immich","version":"4.0.1"}')
+        self.call("verify_app_build")
+        pin.write_text("malformed")
+        self.call("verify_app_build", ok=False)
+        pin.write_text(hashlib.sha256(module.read_bytes()).hexdigest() + "\n")
+        module.write_bytes(b"unpatched")
+        self.call("verify_app_build", ok=False)
+        module.unlink()
+        module.symlink_to(self.d / "good.rdb")
+        pin.write_text(hashlib.sha256(module.read_bytes()).hexdigest() + "\n")
+        self.call("verify_app_build", ok=False)
+
+    def test_direct_play_settings_and_release_guard_apply_to_every_start(self):
+        launch = SCRIPT.read_text().split("start_app() {", 1)[1].split("publish() {", 1)[0]
+        self.assertLess(launch.index("verify_app_build"), launch.index("setsid"))
+        for flag in ("IMMICH_CONFIG_FFMPEG_TRANSCODE=disabled",
+                     "IMMICH_CONFIG_FFMPEG_REALTIME_ENABLED=false",
+                     "IMMICH_CONFIG_MACHINE_LEARNING_ENABLED=false",
+                     "IMMICH_BUILD_IMAGE=v4.0.1"):
+            self.assertIn(flag, launch)
+        self.assertNotIn("IMMICH_IGNORE_MOUNT_CHECK_ERRORS=true", launch)
 
     def test_identity_and_readonly_both_before_writable_even_if_letters_swap(self):
         log = self.call("""identify
